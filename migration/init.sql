@@ -43,7 +43,6 @@ CREATE TABLE collection (
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     deleted TIMESTAMPTZ,
     description TEXT NOT NULL DEFAULT 'No description...',
-    tags VARCHAR(255)[] NOT NULL DEFAULT '{}',
     metadata JSONB NOT NULL DEFAULT '{}',
     thumb_path TEXT,
     thumb_url TEXT,
@@ -66,7 +65,8 @@ CREATE TABLE media (
     type INT REFERENCES media_type(id) ON DELETE RESTRICT,
     file_path TEXT UNIQUE,
     url TEXT UNIQUE,
-    folder_id INT REFERENCES folder(id) ON DELETE SET NULL,
+    folder_id INT REFERENCES folder(id) ON DELETE CASCADE,
+    parent_id INT REFERENCES media(id) ON DELETE CASCADE,
     title VARCHAR(255) NOT NULL DEFAULT 'Untitled',
     description TEXT NOT NULL DEFAULT 'No description...',
     domain TEXT NOT NULL DEFAULT 'Unknown',
@@ -75,12 +75,29 @@ CREATE TABLE media (
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     deleted TIMESTAMPTZ,
-    tags VARCHAR(255)[] NOT NULL DEFAULT '{}',
     metadata JSONB NOT NULL DEFAULT '{}',
     file_type TEXT,
     duration FLOAT,
     private BOOL NOT NULL DEFAULT TRUE,
     owner_id INT REFERENCES "user"(id) ON DELETE SET NULL
+);
+
+-- Global Tag Data
+CREATE TABLE tag (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(255) UNIQUE NOT NULL,
+    created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    metadata JSONB NOT NULL DEFAULT '{}',
+    user_id INT REFERENCES "user"(id) ON DELETE SET NULL
+);
+
+CREATE TABLE tag_aliases (
+    alias VARCHAR(255) UNIQUE PRIMARY KEY,
+    tag_id INT NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
+    metadata JSONB NOT NULL DEFAULT '{}',
+    user_id INT REFERENCES "user"(id) ON DELETE SET NULL,
+    created TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- N:M User-User Juncion
@@ -133,8 +150,6 @@ CREATE TABLE collection_media (
     collection_id INT REFERENCES collection(id) ON DELETE CASCADE,
     media_id INT REFERENCES media(id) ON DELETE CASCADE,
     type VARCHAR(255) NOT NULL DEFAULT 'Related',
-    created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    metadata JSONB NOT NULL DEFAULT '{}',
     PRIMARY KEY (collection_id, media_id, type)
 );
 
@@ -143,9 +158,14 @@ CREATE TABLE media_media (
     parent_id INT REFERENCES media(id) ON DELETE CASCADE,
     child_id INT REFERENCES media(id) ON DELETE CASCADE,
     type VARCHAR(255) NOT NULL DEFAULT 'Related',
-    created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    metadata JSONB NOT NULL DEFAULT '{}',
     PRIMARY KEY (parent_id, child_id, type)
+);
+
+-- N:M Media-Tag Junction
+CREATE TABLE media_tag (
+    media_id INT REFERENCES media(id) ON DELETE CASCADE,
+    tag_id INT REFERENCES tag(id) ON DELETE CASCADE,
+    PRIMARY KEY (media_id, tag_id)
 );
 
 -- Task queue
@@ -155,7 +175,6 @@ CREATE TABLE queue (
     error TEXT,
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     completed TIMESTAMPTZ,
-    deleted TIMESTAMPTZ,
     media_type VARCHAR(255) NOT NULL,
     media_url TEXT,
     media_path TEXT,
@@ -165,24 +184,6 @@ CREATE TABLE queue (
     priority INT NOT NULL DEFAULT 0,
     source VARCHAR(255) NOT NULL,
     user_id INT REFERENCES "user"(id) ON DELETE SET NULL
-);
-
--- Global Tag Data
-CREATE TABLE tag (
-    id SERIAL PRIMARY KEY,
-    name VARCHAR(255) UNIQUE NOT NULL,
-    created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    metadata JSONB NOT NULL DEFAULT '{}',
-    user_id INT REFERENCES "user"(id) ON DELETE SET NULL
-);
-
-CREATE TABLE tag_aliases (
-    alias VARCHAR(255) UNIQUE PRIMARY KEY,
-    tag_id INT NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
-    metadata JSONB NOT NULL DEFAULT '{}',
-    user_id INT REFERENCES "user"(id) ON DELETE SET NULL,
-    created TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- Comment Data
@@ -215,9 +216,15 @@ CREATE INDEX idx_collection_media_collection_id ON collection_media(collection_i
 CREATE INDEX idx_collection_media_media_id ON collection_media(media_id);
 CREATE INDEX idx_media_media_parent_id ON media_media(parent_id);
 CREATE INDEX idx_media_media_child_id ON media_media(child_id);
+CREATE INDEX idx_media_tag_media_id ON media_tag(media_id);
+CREATE INDEX idx_media_tag_tag_id ON media_tag(tag_id);
 
 -- Utility Indexes
 CREATE INDEX idx_queue_media_id ON queue(media_id);
 CREATE INDEX idx_queue_user_id ON queue(user_id);
+CREATE INDEX idx_queue_status_priority ON queue(status, priority DESC);
 CREATE INDEX idx_tag_aliases_id ON tag_aliases(tag_id);
 CREATE INDEX idx_comment_media_id ON comment(media_id);
+CREATE INDEX idx_user_active_id ON "user"(id) WHERE deleted IS NULL;
+CREATE INDEX idx_collection_active_id ON collection(id) WHERE deleted IS NULL;
+CREATE INDEX idx_media_active_id ON media(id) WHERE deleted IS NULL;
