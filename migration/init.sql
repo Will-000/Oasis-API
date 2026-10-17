@@ -160,6 +160,7 @@ CREATE TABLE tag (
     id SERIAL PRIMARY KEY,
     name VARCHAR(255) UNIQUE NOT NULL,
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     metadata JSONB NOT NULL DEFAULT '{}',
     user_id INT REFERENCES "user"(id) ON DELETE CASCADE
 );
@@ -168,24 +169,43 @@ CREATE TABLE tag_aliases (
     alias VARCHAR(255) UNIQUE PRIMARY KEY,
     tag_id INT NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
     metadata JSONB NOT NULL DEFAULT '{}',
-    user_id INT REFERENCES "user"(id) ON DELETE CASCADE
+    user_id INT REFERENCES "user"(id) ON DELETE CASCADE,
+    created TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_folder_parent ON folder(parent_id);
-CREATE INDEX idx_collection_parent ON collection(parent_id);
-CREATE INDEX idx_collection_owner ON collection(owner_id);
-CREATE INDEX idx_media_folder ON media(folder_id);
-CREATE INDEX idx_media_owner ON media(owner_id);
-CREATE INDEX idx_user_user_a ON user_user(user_a_id);
-CREATE INDEX idx_user_user_b ON user_user(user_b_id);
-CREATE INDEX idx_user_media_user ON user_media(user_id);
-CREATE INDEX idx_user_media_media ON user_media(media_id);
-CREATE INDEX idx_user_collection_user ON user_collection(user_id);
-CREATE INDEX idx_user_collection_collection ON user_collection(collection_id);
-CREATE INDEX idx_collection_media_collection ON collection_media(collection_id);
-CREATE INDEX idx_collection_media_media ON collection_media(media_id);
-CREATE INDEX idx_media_media_parent ON media_media(parent_id);
-CREATE INDEX idx_media_media_child ON media_media(child_id);
-CREATE INDEX idx_queue_media ON queue(media_id);
-CREATE INDEX idx_queue_user ON queue(user_id);
-CREATE INDEX idx_tag_aliases ON tag_aliases(tag_id)
+-- Comment Data
+CREATE TABLE comment (
+    id BIGSERIAL PRIMARY KEY,
+    media_id INT REFERENCES media(id) ON DELETE CASCADE,
+    user_id INT REFERENCES "user"(id) ON DELETE CASCADE,
+    parent_id INT REFERENCES comment(id) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    metadata JSONB NOT NULL DEFAULT '{}',
+);
+
+-- Entity Indexes
+CREATE INDEX idx_folder_parent_id ON folder(parent_id);
+CREATE INDEX idx_collection_parent_id ON collection(parent_id);
+CREATE INDEX idx_collection_owner_id ON collection(owner_id);
+CREATE INDEX idx_media_folder_id ON media(folder_id);
+CREATE INDEX idx_media_owner_id ON media(owner_id);
+
+-- Junction Indexes
+CREATE INDEX idx_user_user_a_id ON user_user(user_a_id);
+CREATE INDEX idx_user_user_b_id ON user_user(user_b_id);
+CREATE INDEX idx_user_media_user_id ON user_media(user_id);
+CREATE INDEX idx_user_media_media_id ON user_media(media_id);
+CREATE INDEX idx_user_collection_user_id ON user_collection(user_id);
+CREATE INDEX idx_user_collection_collection_id ON user_collection(collection_id);
+CREATE INDEX idx_collection_media_collection_id ON collection_media(collection_id);
+CREATE INDEX idx_collection_media_media_id ON collection_media(media_id);
+CREATE INDEX idx_media_media_parent_id ON media_media(parent_id);
+CREATE INDEX idx_media_media_child_id ON media_media(child_id);
+
+-- Utility Indexes
+CREATE INDEX idx_queue_media_id ON queue(media_id);
+CREATE INDEX idx_queue_user_id ON queue(user_id);
+CREATE INDEX idx_tag_aliases_id ON tag_aliases(tag_id);
+CREATE INDEX idx_comment_media_id ON comment(media_id);
