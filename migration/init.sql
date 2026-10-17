@@ -16,6 +16,10 @@ CREATE TABLE role (
 CREATE TABLE "user" (
     id SERIAL PRIMARY KEY,
     name VARCHAR(255) NOT NULL UNIQUE,
+    email VARCHAR(255) UNIQUE,
+    email_verified TIMESTAMPTZ,
+    phone VARCHAR(50) UNIQUE,
+    phone_verified TIMESTAMPTZ,
     status user_status DEFAULT 'offline',
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -220,6 +224,7 @@ CREATE INDEX idx_media_tag_media_id ON media_tag(media_id);
 CREATE INDEX idx_media_tag_tag_id ON media_tag(tag_id);
 
 -- Utility Indexes
+CREATE INDEX idx_user_email ON "user"(email) WHERE deleted IS NULL;
 CREATE INDEX idx_queue_media_id ON queue(media_id);
 CREATE INDEX idx_queue_user_id ON queue(user_id);
 CREATE INDEX idx_queue_status_priority ON queue(status, priority DESC);
