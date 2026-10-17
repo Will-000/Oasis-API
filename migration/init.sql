@@ -19,9 +19,10 @@ CREATE TABLE "user" (
     status user_status DEFAULT 'offline',
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted TIMESTAMPTZ,
     profile TEXT,
     bio TEXT,
-    role_id INT REFERENCES role(id),
+    role_id INT NOT NULL REFERENCES role(id) ON DELETE RESTRICT,
     metadata JSONB NOT NULL DEFAULT '{}'
 );
 
@@ -40,36 +41,46 @@ CREATE TABLE collection (
     parent_id INT REFERENCES collection(id) ON DELETE CASCADE,
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted TIMESTAMPTZ,
     description TEXT NOT NULL DEFAULT 'No description...',
     tags VARCHAR(255)[] NOT NULL DEFAULT '{}',
     metadata JSONB NOT NULL DEFAULT '{}',
     thumb_path TEXT,
     thumb_url TEXT,
     private BOOL NOT NULL DEFAULT TRUE,
-    owner_id INT REFERENCES "user"(id) ON DELETE CASCADE
+    owner_id INT REFERENCES "user"(id) ON DELETE SET NULL
+);
+
+-- Media types
+CREATE TABLE media_type (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(255) UNIQUE NOT NULL,
+    created TIMESTAMPTZ,
+    modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    metadata JSONB NOT NULL DEFAULT '{}'
 );
 
 -- Media data
 CREATE TABLE media (
     id SERIAL PRIMARY KEY,
-    type VARCHAR(255) NOT NULL,
+    type INT REFERENCES media_type(id) ON DELETE RESTRICT,
     file_path TEXT UNIQUE,
     url TEXT UNIQUE,
-    folder_id INT REFERENCES folder(id) ON DELETE CASCADE,
+    folder_id INT REFERENCES folder(id) ON DELETE SET NULL,
     title VARCHAR(255) NOT NULL DEFAULT 'Untitled',
     description TEXT NOT NULL DEFAULT 'No description...',
     domain TEXT NOT NULL DEFAULT 'Unknown',
     thumb_path TEXT,
     thumb_url TEXT,
-    added TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    created TIMESTAMPTZ,
+    created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted TIMESTAMPTZ,
     tags VARCHAR(255)[] NOT NULL DEFAULT '{}',
     metadata JSONB NOT NULL DEFAULT '{}',
     file_type TEXT,
     duration FLOAT,
     private BOOL NOT NULL DEFAULT TRUE,
-    owner_id INT REFERENCES "user"(id) ON DELETE CASCADE
+    owner_id INT REFERENCES "user"(id) ON DELETE SET NULL
 );
 
 -- N:M User-User Juncion
@@ -144,6 +155,7 @@ CREATE TABLE queue (
     error TEXT,
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     completed TIMESTAMPTZ,
+    deleted TIMESTAMPTZ,
     media_type VARCHAR(255) NOT NULL,
     media_url TEXT,
     media_path TEXT,
@@ -152,7 +164,7 @@ CREATE TABLE queue (
     task_type VARCHAR(255) NOT NULL,
     priority INT NOT NULL DEFAULT 0,
     source VARCHAR(255) NOT NULL,
-    user_id INT REFERENCES "user"(id) ON DELETE CASCADE
+    user_id INT REFERENCES "user"(id) ON DELETE SET NULL
 );
 
 -- Global Tag Data
@@ -162,14 +174,14 @@ CREATE TABLE tag (
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     metadata JSONB NOT NULL DEFAULT '{}',
-    user_id INT REFERENCES "user"(id) ON DELETE CASCADE
+    user_id INT REFERENCES "user"(id) ON DELETE SET NULL
 );
 
 CREATE TABLE tag_aliases (
     alias VARCHAR(255) UNIQUE PRIMARY KEY,
     tag_id INT NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
     metadata JSONB NOT NULL DEFAULT '{}',
-    user_id INT REFERENCES "user"(id) ON DELETE CASCADE,
+    user_id INT REFERENCES "user"(id) ON DELETE SET NULL,
     created TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -177,12 +189,12 @@ CREATE TABLE tag_aliases (
 CREATE TABLE comment (
     id BIGSERIAL PRIMARY KEY,
     media_id INT REFERENCES media(id) ON DELETE CASCADE,
-    user_id INT REFERENCES "user"(id) ON DELETE CASCADE,
-    parent_id INT REFERENCES comment(id) ON DELETE CASCADE,
+    user_id INT REFERENCES "user"(id) ON DELETE SET NULL,
+    parent_id INT REFERENCES comment(id) ON DELETE SET NULL,
     body TEXT NOT NULL,
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    metadata JSONB NOT NULL DEFAULT '{}',
+    metadata JSONB NOT NULL DEFAULT '{}'
 );
 
 -- Entity Indexes
