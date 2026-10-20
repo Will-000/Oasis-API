@@ -1,0 +1,29 @@
+[33mcommit 87f405f48342d95353e5d13f8f9f91eeadc9c6c5[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m
+Author: will <stevenflores088@gmail.com>
+Date:   Sat Oct 17 08:46:02 2026 -0700
+
+    Added email/phone verification fields to user table, with appropriate email index.
+
+[33mcommit 99ea73b5dbe00a997b59edc4bb973dd1ecbb7c68[m
+Author: will <stevenflores088@gmail.com>
+Date:   Fri Oct 16 20:50:28 2026 -0700
+
+    Added media_tag table and performance idexes.
+
+[33mcommit c9084cef0d8827bb7f92dba31ff4d10d77716f66[m
+Author: will <stevenflores088@gmail.com>
+Date:   Fri Oct 16 20:02:28 2026 -0700
+
+    Added comment table and swaped instances of CASCADE for SET NULL in the db.
+
+[33mcommit 804b45c7e304dedd6f273f4d110416e4d62305b2[m
+Author: will <stevenflores088@gmail.com>
+Date:   Fri Oct 16 17:34:12 2026 -0700
+
+    Added comment table and refined index naming convention
+
+[33mcommit 3dcf1902c2fe34510061ea8f260343cb742972a1[m
+Author: will <stevenflores088@gmail.com>
+Date:   Fri Oct 16 12:16:21 2026 -0700
+
+    Initial Docker setup, PostGres schema, and main.go file

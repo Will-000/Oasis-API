@@ -1,0 +1,18 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    queries: "internal/*/query.sql"
+    schema: "migration/schema.sql"
+    gen:
+      go:
+        package: "db"
+        out: "internal/db"
+        sql_package: "pgx/v5"
+        emit_exact_table_names: true
+        # overrides:
+        #   - go:
+        #     rename:
+        #       collection_media: "CollectionMedia"
+        #       media_media: "MediaMedia"
+        #       media: "Media"
+        #       user_media: "UserMedia"
