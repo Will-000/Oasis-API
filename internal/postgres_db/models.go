@@ -2,7 +2,7 @@
 // versions:
 //   sqlc v1.31.1
 
-package db
+package postgres_db
 
 import (
 	"database/sql/driver"
@@ -148,11 +148,11 @@ type Collection struct {
 	Created     pgtype.Timestamptz
 	Modified    pgtype.Timestamptz
 	Deleted     pgtype.Timestamptz
-	Description string
+	Description pgtype.Text
 	Metadata    []byte
 	ThumbPath   pgtype.Text
 	ThumbUrl    pgtype.Text
-	Private     bool
+	Public      pgtype.Bool
 	OwnerID     pgtype.Int4
 }
 
@@ -182,14 +182,14 @@ type Folder struct {
 
 type Media struct {
 	ID          int32
-	Type        pgtype.Int4
+	Type        int32
 	FilePath    pgtype.Text
 	Url         pgtype.Text
 	FolderID    pgtype.Int4
 	ParentID    pgtype.Int4
-	Title       string
-	Description string
-	Domain      string
+	Title       pgtype.Text
+	Description pgtype.Text
+	Domain      pgtype.Text
 	ThumbPath   pgtype.Text
 	ThumbUrl    pgtype.Text
 	Created     pgtype.Timestamptz
@@ -198,7 +198,7 @@ type Media struct {
 	Metadata    []byte
 	FileType    pgtype.Text
 	Duration    pgtype.Float8
-	Private     bool
+	Public      pgtype.Bool
 	OwnerID     pgtype.Int4
 }
 
@@ -283,31 +283,31 @@ type User struct {
 type UserCollection struct {
 	UserID       int32
 	CollectionID int32
-	Owned        bool
+	Owned        pgtype.Bool
 	Created      pgtype.Timestamptz
 	Modified     pgtype.Timestamptz
-	Viewed       int32
-	Progress     float64
-	Like         bool
-	Dislike      bool
-	Favorite     bool
+	Viewed       pgtype.Int4
+	Progress     pgtype.Float8
+	Like         pgtype.Bool
+	Dislike      pgtype.Bool
+	Favorite     pgtype.Bool
 	Metadata     []byte
-	Permission   Permissions
+	Permission   NullPermissions
 }
 
 type UserMedia struct {
 	UserID     int32
 	MediaID    int32
-	Owned      bool
+	Owned      pgtype.Bool
 	Created    pgtype.Timestamptz
 	Modified   pgtype.Timestamptz
-	Viewed     int32
-	Progress   float64
-	Like       bool
-	Dislike    bool
-	Favorite   bool
+	Viewed     pgtype.Int4
+	Progress   pgtype.Float8
+	Like       pgtype.Bool
+	Dislike    pgtype.Bool
+	Favorite   pgtype.Bool
 	Metadata   []byte
-	Permission Permissions
+	Permission NullPermissions
 }
 
 type UserUser struct {

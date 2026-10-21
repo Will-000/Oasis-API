@@ -9,7 +9,7 @@ CREATE TABLE role (
     name VARCHAR(255) NOT NULL UNIQUE,
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    metadata JSONB NOT NULL DEFAULT '{}'
+    metadata JSONB NOT NULL DEFAULT '{}'::JSONB
 );
 
 -- User Data
@@ -20,14 +20,14 @@ CREATE TABLE "user" (
     email_verified TIMESTAMPTZ,
     phone VARCHAR(50) UNIQUE,
     phone_verified TIMESTAMPTZ,
-    status user_status DEFAULT 'offline',
+    status user_status,
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     deleted TIMESTAMPTZ,
     profile TEXT,
     bio TEXT,
     role_id INT NOT NULL REFERENCES role(id) ON DELETE RESTRICT,
-    metadata JSONB NOT NULL DEFAULT '{}'
+    metadata JSONB NOT NULL DEFAULT '{}'::JSONB
 );
 
 -- Local folders
@@ -46,11 +46,11 @@ CREATE TABLE collection (
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     deleted TIMESTAMPTZ,
-    description TEXT NOT NULL DEFAULT 'No description...',
-    metadata JSONB NOT NULL DEFAULT '{}',
+    description TEXT,
+    metadata JSONB NOT NULL DEFAULT '{}'::JSONB,
     thumb_path TEXT,
     thumb_url TEXT,
-    private BOOL NOT NULL DEFAULT TRUE,
+    public BOOL DEFAULT FALSE,
     owner_id INT REFERENCES "user"(id) ON DELETE SET NULL
 );
 
@@ -58,31 +58,31 @@ CREATE TABLE collection (
 CREATE TABLE media_type (
     id SERIAL PRIMARY KEY,
     name VARCHAR(255) UNIQUE NOT NULL,
-    created TIMESTAMPTZ,
+    created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    metadata JSONB NOT NULL DEFAULT '{}'
+    metadata JSONB NOT NULL DEFAULT '{}'::JSONB
 );
 
 -- Media data
 CREATE TABLE media (
     id SERIAL PRIMARY KEY,
-    type INT REFERENCES media_type(id) ON DELETE RESTRICT,
+    type INT NOT NULL REFERENCES media_type(id) ON DELETE RESTRICT,
     file_path TEXT UNIQUE,
     url TEXT UNIQUE,
     folder_id INT REFERENCES folder(id) ON DELETE CASCADE,
     parent_id INT REFERENCES media(id) ON DELETE CASCADE,
-    title VARCHAR(255) NOT NULL DEFAULT 'Untitled',
-    description TEXT NOT NULL DEFAULT 'No description...',
-    domain TEXT NOT NULL DEFAULT 'Unknown',
+    title VARCHAR(255),
+    description TEXT,
+    domain TEXT,
     thumb_path TEXT,
     thumb_url TEXT,
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     deleted TIMESTAMPTZ,
-    metadata JSONB NOT NULL DEFAULT '{}',
+    metadata JSONB NOT NULL DEFAULT '{}'::JSONB,
     file_type TEXT,
     duration FLOAT,
-    private BOOL NOT NULL DEFAULT TRUE,
+    public BOOL DEFAULT FALSE,
     owner_id INT REFERENCES "user"(id) ON DELETE SET NULL
 );
 
@@ -92,43 +92,44 @@ CREATE TABLE tag (
     name VARCHAR(255) UNIQUE NOT NULL,
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    metadata JSONB NOT NULL DEFAULT '{}',
+    metadata JSONB NOT NULL DEFAULT '{}'::JSONB,
     user_id INT REFERENCES "user"(id) ON DELETE SET NULL
 );
 
 CREATE TABLE tag_aliases (
     alias VARCHAR(255) UNIQUE PRIMARY KEY,
     tag_id INT NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
-    metadata JSONB NOT NULL DEFAULT '{}',
+    metadata JSONB NOT NULL DEFAULT '{}'::JSONB,
     user_id INT REFERENCES "user"(id) ON DELETE SET NULL,
     created TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- N:M User-User Juncion
 CREATE TABLE user_user (
-    user_a_id INT REFERENCES "user"(id) ON DELETE CASCADE,
-    user_b_id INT REFERENCES "user"(id) ON DELETE CASCADE,
+    user_a_id INT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+    user_b_id INT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
     type VARCHAR(255) NOT NULL DEFAULT 'Following',
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    metadata JSONB NOT NULL DEFAULT '{}',
-    PRIMARY KEY (user_a_id, user_b_id, type)
+    metadata JSONB NOT NULL DEFAULT '{}'::JSONB,
+    PRIMARY KEY (user_a_id, user_b_id),
+    CHECK (user_a_id <> user_b_id)
 );
 
 -- N:M User-Media Juncion
 CREATE TABLE user_media (
-    user_id INT REFERENCES "user"(id) ON DELETE CASCADE,
-    media_id INT REFERENCES media(id) ON DELETE CASCADE,
-    owned BOOL NOT NULL DEFAULT FALSE,
+    user_id INT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+    media_id INT NOT NULL REFERENCES media(id) ON DELETE CASCADE,
+    owned BOOL DEFAULT FALSE,
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    viewed INT NOT NULL DEFAULT 0,
-    progress FLOAT NOT NULL DEFAULT 0.0,
-    "like" BOOL NOT NULL DEFAULT FALSE,
-    "dislike" BOOL NOT NULL DEFAULT FALSE,
-    favorite BOOL NOT NULL DEFAULT FALSE,
-    metadata JSONB NOT NULL DEFAULT '{}',
-    permission permissions NOT NULL DEFAULT 'none',
+    viewed INT DEFAULT 0,
+    progress FLOAT DEFAULT 0.0,
+    "like" BOOL DEFAULT FALSE,
+    "dislike" BOOL DEFAULT FALSE,
+    favorite BOOL DEFAULT FALSE,
+    metadata JSONB NOT NULL DEFAULT '{}'::JSONB,
+    permission permissions DEFAULT 'none',
     PRIMARY KEY (user_id, media_id)
 );
 
@@ -136,16 +137,16 @@ CREATE TABLE user_media (
 CREATE TABLE user_collection (
     user_id INT REFERENCES "user"(id) ON DELETE CASCADE,
     collection_id INT REFERENCES collection(id) ON DELETE CASCADE,
-    owned BOOL NOT NULL DEFAULT FALSE,
+    owned BOOL DEFAULT FALSE,
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    viewed INT NOT NULL DEFAULT 0,
-    progress FLOAT NOT NULL DEFAULT 0.0,
-    "like" BOOL NOT NULL DEFAULT FALSE,
-    "dislike" BOOL NOT NULL DEFAULT FALSE,
-    favorite BOOL NOT NULL DEFAULT FALSE,
-    metadata JSONB NOT NULL DEFAULT '{}',
-    permission permissions NOT NULL DEFAULT 'none',
+    viewed INT DEFAULT 0,
+    progress FLOAT DEFAULT 0.0,
+    "like" BOOL DEFAULT FALSE,
+    "dislike" BOOL DEFAULT FALSE,
+    favorite BOOL DEFAULT FALSE,
+    metadata JSONB NOT NULL DEFAULT '{}'::JSONB,
+    permission permissions DEFAULT 'none',
     PRIMARY KEY (user_id, collection_id)
 );
 
@@ -183,7 +184,7 @@ CREATE TABLE queue (
     media_url TEXT,
     media_path TEXT,
     media_id INT REFERENCES media(id) ON DELETE CASCADE,
-    metadata JSONB NOT NULL DEFAULT '{}',
+    metadata JSONB NOT NULL DEFAULT '{}'::JSONB,
     task_type VARCHAR(255) NOT NULL,
     priority INT NOT NULL DEFAULT 0,
     source VARCHAR(255) NOT NULL,
@@ -199,7 +200,7 @@ CREATE TABLE comment (
     body TEXT NOT NULL,
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    metadata JSONB NOT NULL DEFAULT '{}'
+    metadata JSONB NOT NULL DEFAULT '{}'::JSONB
 );
 
 -- Entity Indexes
@@ -224,7 +225,6 @@ CREATE INDEX idx_media_tag_media_id ON media_tag(media_id);
 CREATE INDEX idx_media_tag_tag_id ON media_tag(tag_id);
 
 -- Utility Indexes
-CREATE INDEX idx_user_email ON "user"(email) WHERE deleted IS NULL;
 CREATE INDEX idx_queue_media_id ON queue(media_id);
 CREATE INDEX idx_queue_user_id ON queue(user_id);
 CREATE INDEX idx_queue_status_priority ON queue(status, priority DESC);

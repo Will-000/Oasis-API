@@ -5,14 +5,7 @@ sql:
     schema: "migration/schema.sql"
     gen:
       go:
-        package: "db"
-        out: "internal/db"
+        package: "postgres_db"
+        out: "internal/postgres_db"
         sql_package: "pgx/v5"
         emit_exact_table_names: true
-        # overrides:
-        #   - go:
-        #     rename:
-        #       collection_media: "CollectionMedia"
-        #       media_media: "MediaMedia"
-        #       media: "Media"
-        #       user_media: "UserMedia"
