@@ -1,8 +1,5 @@
 
 services:
-  backend:
-    build: .
-
   db:
       image: postgres:16-alpine
       container_name: postgres_db
@@ -14,8 +11,20 @@ services:
         - "9876:5432"
       volumes:
         - pgdata:/var/lib/postgresql/data
-        - ./migration:/docker-entrypoint-schemadb.d
+        - ./migration:/docker-entrypoint-initdb.d
       restart: always
+      healthcheck:
+        test: ["CMD-SHELL", "pg_isready -U postgres"]
+        interval: 10s
+        timeout: 5s
+        retries: 5
+
+  backend:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+
 
 volumes:
   pgdata:

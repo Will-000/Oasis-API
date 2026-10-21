@@ -204,6 +204,7 @@ CREATE TABLE comment (
 );
 
 -- Entity Indexes
+CREATE INDEX idx_user_role_id ON "user"(role_id);
 CREATE INDEX idx_folder_parent_id ON folder(parent_id);
 CREATE INDEX idx_collection_parent_id ON collection(parent_id);
 CREATE INDEX idx_collection_owner_id ON collection(owner_id);
