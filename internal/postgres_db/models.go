@@ -264,20 +264,19 @@ type TagAliases struct {
 }
 
 type User struct {
-	ID            int32
-	Name          string
-	Email         pgtype.Text
-	EmailVerified pgtype.Timestamptz
-	Phone         pgtype.Text
-	PhoneVerified pgtype.Timestamptz
-	Status        NullUserStatus
-	Created       pgtype.Timestamptz
-	Modified      pgtype.Timestamptz
-	Deleted       pgtype.Timestamptz
-	Profile       pgtype.Text
-	Bio           pgtype.Text
-	RoleID        int32
-	Metadata      []byte
+	ID       int32
+	Name     string
+	Password string
+	Email    pgtype.Text
+	Phone    pgtype.Text
+	Status   NullUserStatus
+	Created  pgtype.Timestamptz
+	Modified pgtype.Timestamptz
+	Deleted  pgtype.Timestamptz
+	Profile  pgtype.Text
+	Bio      pgtype.Text
+	RoleID   pgtype.Int4
+	Metadata []byte
 }
 
 type UserCollection struct {

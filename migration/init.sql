@@ -16,17 +16,16 @@ CREATE TABLE role (
 CREATE TABLE "user" (
     id SERIAL PRIMARY KEY,
     name VARCHAR(255) NOT NULL UNIQUE,
+    password TEXT NOT NULL DEFAULT '',
     email VARCHAR(255) UNIQUE,
-    email_verified TIMESTAMPTZ,
     phone VARCHAR(50) UNIQUE,
-    phone_verified TIMESTAMPTZ,
     status user_status,
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     deleted TIMESTAMPTZ,
     profile TEXT,
     bio TEXT,
-    role_id INT NOT NULL REFERENCES role(id) ON DELETE RESTRICT,
+    role_id INT REFERENCES role(id) ON DELETE RESTRICT,
     metadata JSONB NOT NULL DEFAULT '{}'::JSONB
 );
 

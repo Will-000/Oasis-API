@@ -11,7 +11,6 @@ import (
 )
 
 func main() {
-	// time.Sleep(time.Second * 5)
 	defer fmt.Println("\nGo Server Shutdown...")
 
 	fmt.Println("Go Server Initializing...")
@@ -45,28 +44,4 @@ func main() {
 	fmt.Println("Successfully connected to database!\n")
 
 	queries := postgres_db.New(db)
-
-	err = queries.CreateRole(ctx, postgres_db.CreateRoleParams{Name: "Admin"})
-	if err != nil {
-		log.Fatalf("Failed create role: %v", err)
-	}
-
-	err = queries.CreateUserBasic(ctx, postgres_db.CreateUserBasicParams{Name: "admin", RoleID: 1})
-	if err != nil {
-		log.Fatalf("Failed to create user: %v", err)
-	}
-
-	users, err := queries.ListUsers(ctx)
-	if err != nil {
-		log.Fatalf("Failed query users: %v", err)
-	}
-
-	for _, user := range users {
-		role, err := queries.GetRole(ctx, user.RoleID)
-		if err != nil {
-			log.Fatalf("Failed query role: %v", err)
-		}
-
-		fmt.Printf("%v: %v", role.Name, user.Name)
-	}
 }
