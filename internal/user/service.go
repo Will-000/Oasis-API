@@ -42,7 +42,7 @@ func NewService(q *postgres_db.Queries) *Service {
 }
 
 func (s *Service) CreateUser(ctx context.Context, name string) (*postgres_db.User, error) {
-	user, error := s.queries.CreateUser(ctx, postgres_db.CreateUserParams{Name: name})
+	user, error := s.queries.CreateUserBasic(ctx, name)
 	if error != nil {
 		return nil, error
 	}
