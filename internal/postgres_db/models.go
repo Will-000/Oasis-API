@@ -99,48 +99,6 @@ func (ns NullTaskStatus) Value() (driver.Value, error) {
 	return string(ns.TaskStatus), nil
 }
 
-type UserStatus string
-
-const (
-	UserStatusOffline UserStatus = "offline"
-	UserStatusOnline  UserStatus = "online"
-)
-
-func (e *UserStatus) Scan(src interface{}) error {
-	switch s := src.(type) {
-	case []byte:
-		*e = UserStatus(s)
-	case string:
-		*e = UserStatus(s)
-	default:
-		return fmt.Errorf("unsupported scan type for UserStatus: %T", src)
-	}
-	return nil
-}
-
-type NullUserStatus struct {
-	UserStatus UserStatus
-	Valid      bool // Valid is true if UserStatus is not NULL
-}
-
-// Scan implements the Scanner interface.
-func (ns *NullUserStatus) Scan(value interface{}) error {
-	if value == nil {
-		ns.UserStatus, ns.Valid = "", false
-		return nil
-	}
-	ns.Valid = true
-	return ns.UserStatus.Scan(value)
-}
-
-// Value implements the driver Valuer interface.
-func (ns NullUserStatus) Value() (driver.Value, error) {
-	if !ns.Valid {
-		return nil, nil
-	}
-	return string(ns.UserStatus), nil
-}
-
 type Collection struct {
 	ID          int32
 	Name        string
@@ -266,10 +224,9 @@ type TagAliases struct {
 type User struct {
 	ID       int32
 	Name     string
-	Password string
+	Password pgtype.Text
 	Email    pgtype.Text
 	Phone    pgtype.Text
-	Status   NullUserStatus
 	Created  pgtype.Timestamptz
 	Modified pgtype.Timestamptz
 	Deleted  pgtype.Timestamptz

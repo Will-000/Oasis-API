@@ -1,5 +1,4 @@
 -- ENUM types
-CREATE TYPE user_status AS ENUM ('offline', 'online');
 CREATE TYPE permissions AS ENUM ('none', 'view', 'edit', 'owner');
 CREATE TYPE task_status AS ENUM ('pending', 'processing', 'completed', 'failed');
 
@@ -16,10 +15,9 @@ CREATE TABLE role (
 CREATE TABLE "user" (
     id SERIAL PRIMARY KEY,
     name VARCHAR(255) NOT NULL UNIQUE,
-    password TEXT NOT NULL DEFAULT '',
+    password TEXT,
     email VARCHAR(255) UNIQUE,
     phone VARCHAR(50) UNIQUE,
-    status user_status,
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     deleted TIMESTAMPTZ,
@@ -145,7 +143,7 @@ CREATE TABLE user_collection (
     "dislike" BOOL DEFAULT FALSE,
     favorite BOOL DEFAULT FALSE,
     metadata JSONB NOT NULL DEFAULT '{}'::JSONB,
-    permission permissions DEFAULT 'none',
+    permission permissions,
     PRIMARY KEY (user_id, collection_id)
 );
 

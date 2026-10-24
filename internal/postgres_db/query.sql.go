@@ -12,8 +12,6 @@ import (
 )
 
 const createRole = `-- name: CreateRole :one
-
-
 INSERT INTO role (name, metadata)
 VALUES ($1, COALESCE($2, '{}'::jsonb)) RETURNING id, name, created, modified, metadata
 `
@@ -23,9 +21,29 @@ type CreateRoleParams struct {
 	Metadata interface{}
 }
 
-// Role Methods
 func (q *Queries) CreateRole(ctx context.Context, arg CreateRoleParams) (Role, error) {
 	row := q.db.QueryRow(ctx, createRole, arg.Name, arg.Metadata)
+	var i Role
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Created,
+		&i.Modified,
+		&i.Metadata,
+	)
+	return i, err
+}
+
+const createRoleBasic = `-- name: CreateRoleBasic :one
+
+
+INSERT INTO role (name)
+VALUES ($1) RETURNING id, name, created, modified, metadata
+`
+
+// Role Methods
+func (q *Queries) CreateRoleBasic(ctx context.Context, name string) (Role, error) {
+	row := q.db.QueryRow(ctx, createRoleBasic, name)
 	var i Role
 	err := row.Scan(
 		&i.ID,
@@ -48,7 +66,7 @@ INSERT INTO "user" (
     $3, $4,
     $5, $6,
     $7, COALESCE($8, '{}'::jsonb)
-) RETURNING id, name, password, email, phone, status, created, modified, deleted, profile, bio, role_id, metadata
+) RETURNING id, name, created, modified, metadata
 `
 
 type CreateUserParams struct {
@@ -58,11 +76,19 @@ type CreateUserParams struct {
 	Phone    pgtype.Text
 	Profile  pgtype.Text
 	Bio      pgtype.Text
-	Password string
+	Password pgtype.Text
 	Metadata interface{}
 }
 
-func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
+type CreateUserRow struct {
+	ID       int32
+	Name     string
+	Created  pgtype.Timestamptz
+	Modified pgtype.Timestamptz
+	Metadata []byte
+}
+
+func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error) {
 	row := q.db.QueryRow(ctx, createUser,
 		arg.Name,
 		arg.RoleID,
@@ -73,20 +99,12 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		arg.Password,
 		arg.Metadata,
 	)
-	var i User
+	var i CreateUserRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.Password,
-		&i.Email,
-		&i.Phone,
-		&i.Status,
 		&i.Created,
 		&i.Modified,
-		&i.Deleted,
-		&i.Profile,
-		&i.Bio,
-		&i.RoleID,
 		&i.Metadata,
 	)
 	return i, err
@@ -95,62 +113,45 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 const createUserBasic = `-- name: CreateUserBasic :one
 
 
-INSERT INTO "user" (name) VALUES ($1) RETURNING id, name, password, email, phone, status, created, modified, deleted, profile, bio, role_id, metadata
+INSERT INTO "user" (name) VALUES ($1) RETURNING id, name, created, modified, metadata
 `
 
+type CreateUserBasicRow struct {
+	ID       int32
+	Name     string
+	Created  pgtype.Timestamptz
+	Modified pgtype.Timestamptz
+	Metadata []byte
+}
+
 // User Methods
-func (q *Queries) CreateUserBasic(ctx context.Context, name string) (User, error) {
+func (q *Queries) CreateUserBasic(ctx context.Context, name string) (CreateUserBasicRow, error) {
 	row := q.db.QueryRow(ctx, createUserBasic, name)
-	var i User
+	var i CreateUserBasicRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.Password,
-		&i.Email,
-		&i.Phone,
-		&i.Status,
 		&i.Created,
 		&i.Modified,
-		&i.Deleted,
-		&i.Profile,
-		&i.Bio,
-		&i.RoleID,
 		&i.Metadata,
 	)
 	return i, err
 }
 
-const createUserCollectionState = `-- name: CreateUserCollectionState :one
+const createUserCollectionStateBasic = `-- name: CreateUserCollectionStateBasic :one
 
 
-INSERT INTO user_collection (
-    user_id, collection_id,
-    owned, permission,
-    metadata
-) VALUES (
-    $1, $2,
-    $3, COALESCE($4, 'none'::permissions),
-    COALESCE($5, '{}'::jsonb)
-) RETURNING user_id, collection_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission
+INSERT INTO user_collection (user_id, collection_id) VALUES ($1, $2) RETURNING user_id, collection_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission
 `
 
-type CreateUserCollectionStateParams struct {
+type CreateUserCollectionStateBasicParams struct {
 	UserID       int32
 	CollectionID int32
-	Owned        pgtype.Bool
-	Permission   interface{}
-	Metadata     interface{}
 }
 
 // User-Collection Methods
-func (q *Queries) CreateUserCollectionState(ctx context.Context, arg CreateUserCollectionStateParams) (UserCollection, error) {
-	row := q.db.QueryRow(ctx, createUserCollectionState,
-		arg.UserID,
-		arg.CollectionID,
-		arg.Owned,
-		arg.Permission,
-		arg.Metadata,
-	)
+func (q *Queries) CreateUserCollectionStateBasic(ctx context.Context, arg CreateUserCollectionStateBasicParams) (UserCollection, error) {
+	row := q.db.QueryRow(ctx, createUserCollectionStateBasic, arg.UserID, arg.CollectionID)
 	var i UserCollection
 	err := row.Scan(
 		&i.UserID,
@@ -208,37 +209,20 @@ func (q *Queries) CreateUserConnection(ctx context.Context, arg CreateUserConnec
 	return i, err
 }
 
-const createUserMediaState = `-- name: CreateUserMediaState :one
+const createUserMediaStateBasic = `-- name: CreateUserMediaStateBasic :one
 
 
-INSERT INTO user_media (
-    user_id, media_id,
-    owned, permission,
-    metadata
-) VALUES (
-    $1, $2,
-    $3, COALESCE($4, 'none'::permissions),
-    COALESCE($5, '{}'::jsonb)
-) RETURNING user_id, media_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission
+INSERT INTO user_media (user_id, media_id) VALUES ($1, $2) RETURNING user_id, media_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission
 `
 
-type CreateUserMediaStateParams struct {
-	UserID     int32
-	MediaID    int32
-	Owned      pgtype.Bool
-	Permission interface{}
-	Metadata   interface{}
+type CreateUserMediaStateBasicParams struct {
+	UserID  int32
+	MediaID int32
 }
 
 // User-Media Methods
-func (q *Queries) CreateUserMediaState(ctx context.Context, arg CreateUserMediaStateParams) (UserMedia, error) {
-	row := q.db.QueryRow(ctx, createUserMediaState,
-		arg.UserID,
-		arg.MediaID,
-		arg.Owned,
-		arg.Permission,
-		arg.Metadata,
-	)
+func (q *Queries) CreateUserMediaStateBasic(ctx context.Context, arg CreateUserMediaStateBasicParams) (UserMedia, error) {
+	row := q.db.QueryRow(ctx, createUserMediaStateBasic, arg.UserID, arg.MediaID)
 	var i UserMedia
 	err := row.Scan(
 		&i.UserID,
@@ -345,19 +329,28 @@ func (q *Queries) ForceDeleteUser(ctx context.Context, id int32) error {
 }
 
 const getAnyUser = `-- name: GetAnyUser :one
-SELECT id, name, password, email, phone, status, created, modified, deleted, profile, bio, role_id, metadata FROM "user" WHERE id = $1 LIMIT 1
+SELECT id, name, created, modified, deleted, profile, bio, role_id, metadata
+FROM "user" WHERE id = $1 LIMIT 1
 `
 
-func (q *Queries) GetAnyUser(ctx context.Context, id int32) (User, error) {
+type GetAnyUserRow struct {
+	ID       int32
+	Name     string
+	Created  pgtype.Timestamptz
+	Modified pgtype.Timestamptz
+	Deleted  pgtype.Timestamptz
+	Profile  pgtype.Text
+	Bio      pgtype.Text
+	RoleID   pgtype.Int4
+	Metadata []byte
+}
+
+func (q *Queries) GetAnyUser(ctx context.Context, id int32) (GetAnyUserRow, error) {
 	row := q.db.QueryRow(ctx, getAnyUser, id)
-	var i User
+	var i GetAnyUserRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.Password,
-		&i.Email,
-		&i.Phone,
-		&i.Status,
 		&i.Created,
 		&i.Modified,
 		&i.Deleted,
@@ -418,22 +411,29 @@ func (q *Queries) GetRole(ctx context.Context, id int32) (Role, error) {
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, name, password, email, phone, status, created, modified, deleted, profile, bio, role_id, metadata FROM "user" WHERE id = $1 AND deleted IS NULL LIMIT 1
+SELECT id, name, created, modified, profile, bio, role_id, metadata
+FROM "user" WHERE id = $1 AND deleted IS NULL LIMIT 1
 `
 
-func (q *Queries) GetUser(ctx context.Context, id int32) (User, error) {
+type GetUserRow struct {
+	ID       int32
+	Name     string
+	Created  pgtype.Timestamptz
+	Modified pgtype.Timestamptz
+	Profile  pgtype.Text
+	Bio      pgtype.Text
+	RoleID   pgtype.Int4
+	Metadata []byte
+}
+
+func (q *Queries) GetUser(ctx context.Context, id int32) (GetUserRow, error) {
 	row := q.db.QueryRow(ctx, getUser, id)
-	var i User
+	var i GetUserRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.Password,
-		&i.Email,
-		&i.Phone,
-		&i.Status,
 		&i.Created,
 		&i.Modified,
-		&i.Deleted,
 		&i.Profile,
 		&i.Bio,
 		&i.RoleID,
@@ -507,6 +507,81 @@ func (q *Queries) GetUserAConnectionsByType(ctx context.Context, arg GetUserACon
 		return nil, err
 	}
 	return items, nil
+}
+
+const getUserAuthByEmail = `-- name: GetUserAuthByEmail :one
+SELECT id, name, email, phone, password FROM "user" WHERE email = $1 LIMIT 1
+`
+
+type GetUserAuthByEmailRow struct {
+	ID       int32
+	Name     string
+	Email    pgtype.Text
+	Phone    pgtype.Text
+	Password pgtype.Text
+}
+
+func (q *Queries) GetUserAuthByEmail(ctx context.Context, email pgtype.Text) (GetUserAuthByEmailRow, error) {
+	row := q.db.QueryRow(ctx, getUserAuthByEmail, email)
+	var i GetUserAuthByEmailRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Email,
+		&i.Phone,
+		&i.Password,
+	)
+	return i, err
+}
+
+const getUserAuthByID = `-- name: GetUserAuthByID :one
+SELECT id, name, email, phone, password FROM "user" WHERE id = $1 LIMIT 1
+`
+
+type GetUserAuthByIDRow struct {
+	ID       int32
+	Name     string
+	Email    pgtype.Text
+	Phone    pgtype.Text
+	Password pgtype.Text
+}
+
+func (q *Queries) GetUserAuthByID(ctx context.Context, id int32) (GetUserAuthByIDRow, error) {
+	row := q.db.QueryRow(ctx, getUserAuthByID, id)
+	var i GetUserAuthByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Email,
+		&i.Phone,
+		&i.Password,
+	)
+	return i, err
+}
+
+const getUserAuthByPhone = `-- name: GetUserAuthByPhone :one
+SELECT id, name, email, phone, password FROM "user" WHERE phone = $1 LIMIT 1
+`
+
+type GetUserAuthByPhoneRow struct {
+	ID       int32
+	Name     string
+	Email    pgtype.Text
+	Phone    pgtype.Text
+	Password pgtype.Text
+}
+
+func (q *Queries) GetUserAuthByPhone(ctx context.Context, phone pgtype.Text) (GetUserAuthByPhoneRow, error) {
+	row := q.db.QueryRow(ctx, getUserAuthByPhone, phone)
+	var i GetUserAuthByPhoneRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Email,
+		&i.Phone,
+		&i.Password,
+	)
+	return i, err
 }
 
 const getUserBConnections = `-- name: GetUserBConnections :many
@@ -732,25 +807,34 @@ func (q *Queries) GetUsersMediaState(ctx context.Context, userID int32) ([]UserM
 }
 
 const listAllUsers = `-- name: ListAllUsers :many
-SELECT id, name, password, email, phone, status, created, modified, deleted, profile, bio, role_id, metadata FROM "user" ORDER BY id
+SELECT id, name, created, modified, deleted, profile, bio, role_id, metadata
+FROM "user" ORDER BY id
 `
 
-func (q *Queries) ListAllUsers(ctx context.Context) ([]User, error) {
+type ListAllUsersRow struct {
+	ID       int32
+	Name     string
+	Created  pgtype.Timestamptz
+	Modified pgtype.Timestamptz
+	Deleted  pgtype.Timestamptz
+	Profile  pgtype.Text
+	Bio      pgtype.Text
+	RoleID   pgtype.Int4
+	Metadata []byte
+}
+
+func (q *Queries) ListAllUsers(ctx context.Context) ([]ListAllUsersRow, error) {
 	rows, err := q.db.Query(ctx, listAllUsers)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []User
+	var items []ListAllUsersRow
 	for rows.Next() {
-		var i User
+		var i ListAllUsersRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
-			&i.Password,
-			&i.Email,
-			&i.Phone,
-			&i.Status,
 			&i.Created,
 			&i.Modified,
 			&i.Deleted,
@@ -844,28 +928,35 @@ func (q *Queries) ListRoles(ctx context.Context) ([]Role, error) {
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, name, password, email, phone, status, created, modified, deleted, profile, bio, role_id, metadata FROM "user" WHERE deleted IS NULL ORDER BY id
+SELECT id, name, created, modified, profile, bio, role_id, metadata
+FROM "user" WHERE deleted IS NULL ORDER BY id
 `
 
-func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
+type ListUsersRow struct {
+	ID       int32
+	Name     string
+	Created  pgtype.Timestamptz
+	Modified pgtype.Timestamptz
+	Profile  pgtype.Text
+	Bio      pgtype.Text
+	RoleID   pgtype.Int4
+	Metadata []byte
+}
+
+func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
 	rows, err := q.db.Query(ctx, listUsers)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []User
+	var items []ListUsersRow
 	for rows.Next() {
-		var i User
+		var i ListUsersRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
-			&i.Password,
-			&i.Email,
-			&i.Phone,
-			&i.Status,
 			&i.Created,
 			&i.Modified,
-			&i.Deleted,
 			&i.Profile,
 			&i.Bio,
 			&i.RoleID,
@@ -881,11 +972,41 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 	return items, nil
 }
 
-const updateRole = `-- name: UpdateRole :exec
+const recoverUser = `-- name: RecoverUser :one
+UPDATE "user" SET
+    deleted = NULL,
+    modified = Now()
+WHERE id = $1 AND deleted != NULL RETURNING id, name, created, modified, metadata, deleted
+`
+
+type RecoverUserRow struct {
+	ID       int32
+	Name     string
+	Created  pgtype.Timestamptz
+	Modified pgtype.Timestamptz
+	Metadata []byte
+	Deleted  pgtype.Timestamptz
+}
+
+func (q *Queries) RecoverUser(ctx context.Context, id int32) (RecoverUserRow, error) {
+	row := q.db.QueryRow(ctx, recoverUser, id)
+	var i RecoverUserRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Created,
+		&i.Modified,
+		&i.Metadata,
+		&i.Deleted,
+	)
+	return i, err
+}
+
+const updateRole = `-- name: UpdateRole :one
 UPDATE role SET
     name = COALESCE($2, name), modified = NOW(),
     metadata = COALESCE($3, metadata)
-WHERE id = $1
+WHERE id = $1 RETURNING id, name, created, modified, metadata
 `
 
 type UpdateRoleParams struct {
@@ -894,110 +1015,109 @@ type UpdateRoleParams struct {
 	Metadata []byte
 }
 
-func (q *Queries) UpdateRole(ctx context.Context, arg UpdateRoleParams) error {
-	_, err := q.db.Exec(ctx, updateRole, arg.ID, arg.Name, arg.Metadata)
-	return err
-}
-
-const updateUser = `-- name: UpdateUser :one
-UPDATE "user" SET
-    name = COALESCE($2, name),
-    role_id = COALESCE($3, role_id),
-    email = COALESCE($4, email),
-    phone = COALESCE($5, phone),
-    profile = COALESCE($6, profile),
-    bio = COALESCE($7, bio),
-    password = COALESCE($8, password),
-    metadata = COALESCE($9, metadata),
-    modified = Now()
-WHERE id = $1 RETURNING id, name, password, email, phone, status, created, modified, deleted, profile, bio, role_id, metadata
-`
-
-type UpdateUserParams struct {
-	ID       int32
-	Name     pgtype.Text
-	RoleID   pgtype.Int4
-	Email    pgtype.Text
-	Phone    pgtype.Text
-	Profile  pgtype.Text
-	Bio      pgtype.Text
-	Password pgtype.Text
-	Metadata []byte
-}
-
-func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, error) {
-	row := q.db.QueryRow(ctx, updateUser,
-		arg.ID,
-		arg.Name,
-		arg.RoleID,
-		arg.Email,
-		arg.Phone,
-		arg.Profile,
-		arg.Bio,
-		arg.Password,
-		arg.Metadata,
-	)
-	var i User
+func (q *Queries) UpdateRole(ctx context.Context, arg UpdateRoleParams) (Role, error) {
+	row := q.db.QueryRow(ctx, updateRole, arg.ID, arg.Name, arg.Metadata)
+	var i Role
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.Password,
-		&i.Email,
-		&i.Phone,
-		&i.Status,
 		&i.Created,
 		&i.Modified,
-		&i.Deleted,
-		&i.Profile,
-		&i.Bio,
-		&i.RoleID,
 		&i.Metadata,
 	)
 	return i, err
 }
 
-const updateUserCollectionState = `-- name: UpdateUserCollectionState :one
+const updateUser = `-- name: UpdateUser :one
+UPDATE "user" SET
+    profile = COALESCE($2, profile),
+    bio = COALESCE($3, bio),
+    metadata = COALESCE($4, metadata),
+    modified = Now()
+WHERE id = $1 RETURNING id, name, created, modified, metadata, profile, bio
+`
 
-UPDATE user_collection SET
-    owned = COALESCE($3, owned), modified = NOW(),
-    viewed = COALESCE($4, viewed),
-    progress = COALESCE($5, progress),
-    "like" = COALESCE($6, "like"),
-    "dislike" = COALESCE($7, "dislike"),
-    favorite = COALESCE($8, favorite),
-    metadata = COALESCE($9, metadata),
-    permission = COALESCE($10, permission)
+type UpdateUserParams struct {
+	ID       int32
+	Profile  pgtype.Text
+	Bio      pgtype.Text
+	Metadata []byte
+}
+
+type UpdateUserRow struct {
+	ID       int32
+	Name     string
+	Created  pgtype.Timestamptz
+	Modified pgtype.Timestamptz
+	Metadata []byte
+	Profile  pgtype.Text
+	Bio      pgtype.Text
+}
+
+func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (UpdateUserRow, error) {
+	row := q.db.QueryRow(ctx, updateUser,
+		arg.ID,
+		arg.Profile,
+		arg.Bio,
+		arg.Metadata,
+	)
+	var i UpdateUserRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Created,
+		&i.Modified,
+		&i.Metadata,
+		&i.Profile,
+		&i.Bio,
+	)
+	return i, err
+}
+
+const updateUserCollectionOwned = `-- name: UpdateUserCollectionOwned :one
+UPDATE user_collection SET owned = $3
 WHERE user_id = $1 AND collection_id = $2 RETURNING user_id, collection_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission
 `
 
-type UpdateUserCollectionStateParams struct {
+type UpdateUserCollectionOwnedParams struct {
 	UserID       int32
 	CollectionID int32
 	Owned        pgtype.Bool
-	Viewed       pgtype.Int4
-	Progress     pgtype.Float8
-	Like         pgtype.Bool
-	Dislike      pgtype.Bool
-	Favorite     pgtype.Bool
-	Metadata     []byte
+}
+
+func (q *Queries) UpdateUserCollectionOwned(ctx context.Context, arg UpdateUserCollectionOwnedParams) (UserCollection, error) {
+	row := q.db.QueryRow(ctx, updateUserCollectionOwned, arg.UserID, arg.CollectionID, arg.Owned)
+	var i UserCollection
+	err := row.Scan(
+		&i.UserID,
+		&i.CollectionID,
+		&i.Owned,
+		&i.Created,
+		&i.Modified,
+		&i.Viewed,
+		&i.Progress,
+		&i.Like,
+		&i.Dislike,
+		&i.Favorite,
+		&i.Metadata,
+		&i.Permission,
+	)
+	return i, err
+}
+
+const updateUserCollectionPermission = `-- name: UpdateUserCollectionPermission :one
+UPDATE user_collection SET permission = $3
+WHERE user_id = $1 AND collection_id = $2 RETURNING user_id, collection_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission
+`
+
+type UpdateUserCollectionPermissionParams struct {
+	UserID       int32
+	CollectionID int32
 	Permission   NullPermissions
 }
 
-// -- name: GetCollectionUserStates :many
-// SELECT * FROM user_collection WHERE collection_id = $1;
-func (q *Queries) UpdateUserCollectionState(ctx context.Context, arg UpdateUserCollectionStateParams) (UserCollection, error) {
-	row := q.db.QueryRow(ctx, updateUserCollectionState,
-		arg.UserID,
-		arg.CollectionID,
-		arg.Owned,
-		arg.Viewed,
-		arg.Progress,
-		arg.Like,
-		arg.Dislike,
-		arg.Favorite,
-		arg.Metadata,
-		arg.Permission,
-	)
+func (q *Queries) UpdateUserCollectionPermission(ctx context.Context, arg UpdateUserCollectionPermissionParams) (UserCollection, error) {
+	row := q.db.QueryRow(ctx, updateUserCollectionPermission, arg.UserID, arg.CollectionID, arg.Permission)
 	var i UserCollection
 	err := row.Scan(
 		&i.UserID,
@@ -1049,47 +1169,348 @@ func (q *Queries) UpdateUserConnection(ctx context.Context, arg UpdateUserConnec
 	return i, err
 }
 
-const updateUserMediaState = `-- name: UpdateUserMediaState :one
+const updateUserEmail = `-- name: UpdateUserEmail :one
+UPDATE "user" SET
+    email = COALESCE($2, email),
+    modified = Now()
+WHERE id = $1 RETURNING id, name, created, modified, metadata, email
+`
 
-UPDATE user_media SET
-    owned = COALESCE($3, owned), modified = NOW(),
-    viewed = COALESCE($4, viewed),
-    progress = COALESCE($5, progress),
-    "like" = COALESCE($6, "like"),
-    "dislike" = COALESCE($7, "dislike"),
-    favorite = COALESCE($8, favorite),
-    metadata = COALESCE($9, metadata),
-    permission = COALESCE($10, permission)
+type UpdateUserEmailParams struct {
+	ID    int32
+	Email pgtype.Text
+}
+
+type UpdateUserEmailRow struct {
+	ID       int32
+	Name     string
+	Created  pgtype.Timestamptz
+	Modified pgtype.Timestamptz
+	Metadata []byte
+	Email    pgtype.Text
+}
+
+func (q *Queries) UpdateUserEmail(ctx context.Context, arg UpdateUserEmailParams) (UpdateUserEmailRow, error) {
+	row := q.db.QueryRow(ctx, updateUserEmail, arg.ID, arg.Email)
+	var i UpdateUserEmailRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Created,
+		&i.Modified,
+		&i.Metadata,
+		&i.Email,
+	)
+	return i, err
+}
+
+const updateUserMediaOwned = `-- name: UpdateUserMediaOwned :one
+UPDATE user_media SET owned = $3
 WHERE user_id = $1 AND media_id = $2 RETURNING user_id, media_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission
 `
 
-type UpdateUserMediaStateParams struct {
+type UpdateUserMediaOwnedParams struct {
+	UserID  int32
+	MediaID int32
+	Owned   pgtype.Bool
+}
+
+func (q *Queries) UpdateUserMediaOwned(ctx context.Context, arg UpdateUserMediaOwnedParams) (UserMedia, error) {
+	row := q.db.QueryRow(ctx, updateUserMediaOwned, arg.UserID, arg.MediaID, arg.Owned)
+	var i UserMedia
+	err := row.Scan(
+		&i.UserID,
+		&i.MediaID,
+		&i.Owned,
+		&i.Created,
+		&i.Modified,
+		&i.Viewed,
+		&i.Progress,
+		&i.Like,
+		&i.Dislike,
+		&i.Favorite,
+		&i.Metadata,
+		&i.Permission,
+	)
+	return i, err
+}
+
+const updateUserMediaPermission = `-- name: UpdateUserMediaPermission :one
+UPDATE user_media SET permission = $3
+WHERE user_id = $1 AND media_id = $2 RETURNING user_id, media_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission
+`
+
+type UpdateUserMediaPermissionParams struct {
 	UserID     int32
 	MediaID    int32
-	Owned      pgtype.Bool
-	Viewed     pgtype.Int4
-	Progress   pgtype.Float8
-	Like       pgtype.Bool
-	Dislike    pgtype.Bool
-	Favorite   pgtype.Bool
-	Metadata   []byte
 	Permission NullPermissions
 }
 
-// -- name: GetMediaUserStates :many
-// SELECT * FROM user_media WHERE media_id = $1;
-func (q *Queries) UpdateUserMediaState(ctx context.Context, arg UpdateUserMediaStateParams) (UserMedia, error) {
-	row := q.db.QueryRow(ctx, updateUserMediaState,
+func (q *Queries) UpdateUserMediaPermission(ctx context.Context, arg UpdateUserMediaPermissionParams) (UserMedia, error) {
+	row := q.db.QueryRow(ctx, updateUserMediaPermission, arg.UserID, arg.MediaID, arg.Permission)
+	var i UserMedia
+	err := row.Scan(
+		&i.UserID,
+		&i.MediaID,
+		&i.Owned,
+		&i.Created,
+		&i.Modified,
+		&i.Viewed,
+		&i.Progress,
+		&i.Like,
+		&i.Dislike,
+		&i.Favorite,
+		&i.Metadata,
+		&i.Permission,
+	)
+	return i, err
+}
+
+const updateUserName = `-- name: UpdateUserName :one
+UPDATE "user" SET
+    name = COALESCE($2, name),
+    modified = Now()
+WHERE id = $1 RETURNING id, name, created, modified, metadata
+`
+
+type UpdateUserNameParams struct {
+	ID   int32
+	Name pgtype.Text
+}
+
+type UpdateUserNameRow struct {
+	ID       int32
+	Name     string
+	Created  pgtype.Timestamptz
+	Modified pgtype.Timestamptz
+	Metadata []byte
+}
+
+func (q *Queries) UpdateUserName(ctx context.Context, arg UpdateUserNameParams) (UpdateUserNameRow, error) {
+	row := q.db.QueryRow(ctx, updateUserName, arg.ID, arg.Name)
+	var i UpdateUserNameRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Created,
+		&i.Modified,
+		&i.Metadata,
+	)
+	return i, err
+}
+
+const updateUserPassword = `-- name: UpdateUserPassword :one
+UPDATE "user" SET
+    password = COALESCE($2, password),
+    modified = Now()
+WHERE id = $1 RETURNING id, name, created, modified, metadata
+`
+
+type UpdateUserPasswordParams struct {
+	ID       int32
+	Password pgtype.Text
+}
+
+type UpdateUserPasswordRow struct {
+	ID       int32
+	Name     string
+	Created  pgtype.Timestamptz
+	Modified pgtype.Timestamptz
+	Metadata []byte
+}
+
+func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) (UpdateUserPasswordRow, error) {
+	row := q.db.QueryRow(ctx, updateUserPassword, arg.ID, arg.Password)
+	var i UpdateUserPasswordRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Created,
+		&i.Modified,
+		&i.Metadata,
+	)
+	return i, err
+}
+
+const updateUserPhone = `-- name: UpdateUserPhone :one
+UPDATE "user" SET
+    phone = COALESCE($2, phone),
+    modified = Now()
+WHERE id = $1 RETURNING id, name, created, modified, metadata, phone
+`
+
+type UpdateUserPhoneParams struct {
+	ID    int32
+	Phone pgtype.Text
+}
+
+type UpdateUserPhoneRow struct {
+	ID       int32
+	Name     string
+	Created  pgtype.Timestamptz
+	Modified pgtype.Timestamptz
+	Metadata []byte
+	Phone    pgtype.Text
+}
+
+func (q *Queries) UpdateUserPhone(ctx context.Context, arg UpdateUserPhoneParams) (UpdateUserPhoneRow, error) {
+	row := q.db.QueryRow(ctx, updateUserPhone, arg.ID, arg.Phone)
+	var i UpdateUserPhoneRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Created,
+		&i.Modified,
+		&i.Metadata,
+		&i.Phone,
+	)
+	return i, err
+}
+
+const updateUserRole = `-- name: UpdateUserRole :one
+UPDATE "user" SET
+    role_id = COALESCE($2, role_id),
+    modified = Now()
+WHERE id = $1 RETURNING id, name, created, modified, metadata, role_id
+`
+
+type UpdateUserRoleParams struct {
+	ID     int32
+	RoleID pgtype.Int4
+}
+
+type UpdateUserRoleRow struct {
+	ID       int32
+	Name     string
+	Created  pgtype.Timestamptz
+	Modified pgtype.Timestamptz
+	Metadata []byte
+	RoleID   pgtype.Int4
+}
+
+func (q *Queries) UpdateUserRole(ctx context.Context, arg UpdateUserRoleParams) (UpdateUserRoleRow, error) {
+	row := q.db.QueryRow(ctx, updateUserRole, arg.ID, arg.RoleID)
+	var i UpdateUserRoleRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Created,
+		&i.Modified,
+		&i.Metadata,
+		&i.RoleID,
+	)
+	return i, err
+}
+
+const upsertUserCollectionState = `-- name: UpsertUserCollectionState :one
+INSERT INTO user_collection (
+    user_id, collection_id, modified,
+    viewed, progress, "like", "dislike", favorite, metadata
+) VALUES (
+    $1, $2, NOW(),
+    COALESCE($3, false),
+    COALESCE($4, 0),
+    COALESCE($5, false),
+    COALESCE($6, false),
+    COALESCE($7, false),
+    COALESCE($8, '{}'::jsonb)
+)
+ON CONFLICT (user_id, collection_id) DO UPDATE SET
+    modified = NOW(),
+    viewed = COALESCE($3, user_collection.viewed),
+    progress = COALESCE($4, user_collection.progress),
+    "like" = COALESCE($5, user_collection."like"),
+    "dislike" = COALESCE($6, user_collection."dislike"),
+    favorite = COALESCE($7, user_collection.favorite),
+    metadata = COALESCE($8, user_collection.metadata)
+RETURNING user_id, collection_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission
+`
+
+type UpsertUserCollectionStateParams struct {
+	UserID       int32
+	CollectionID int32
+	Viewed       interface{}
+	Progress     interface{}
+	Like         interface{}
+	Dislike      interface{}
+	Favorite     interface{}
+	Metadata     interface{}
+}
+
+func (q *Queries) UpsertUserCollectionState(ctx context.Context, arg UpsertUserCollectionStateParams) (UserCollection, error) {
+	row := q.db.QueryRow(ctx, upsertUserCollectionState,
 		arg.UserID,
-		arg.MediaID,
-		arg.Owned,
+		arg.CollectionID,
 		arg.Viewed,
 		arg.Progress,
 		arg.Like,
 		arg.Dislike,
 		arg.Favorite,
 		arg.Metadata,
-		arg.Permission,
+	)
+	var i UserCollection
+	err := row.Scan(
+		&i.UserID,
+		&i.CollectionID,
+		&i.Owned,
+		&i.Created,
+		&i.Modified,
+		&i.Viewed,
+		&i.Progress,
+		&i.Like,
+		&i.Dislike,
+		&i.Favorite,
+		&i.Metadata,
+		&i.Permission,
+	)
+	return i, err
+}
+
+const upsertUserMediaState = `-- name: UpsertUserMediaState :one
+INSERT INTO user_media (
+    user_id, media_id, modified,
+    viewed, progress, "like", "dislike", favorite, metadata
+) VALUES (
+    $1, $2, NOW(),
+    COALESCE($3, false),
+    COALESCE($4, 0),
+    COALESCE($5, false),
+    COALESCE($6, false),
+    COALESCE($7, false),
+    COALESCE($8, '{}'::jsonb)
+)
+ON CONFLICT (user_id, media_id) DO UPDATE SET
+    modified = NOW(),
+    viewed = COALESCE($3, user_media.viewed),
+    progress = COALESCE($4, user_media.progress),
+    "like" = COALESCE($5, user_media."like"),
+    "dislike" = COALESCE($6, user_media."dislike"),
+    favorite = COALESCE($7, user_media.favorite),
+    metadata = COALESCE($8, user_media.metadata)
+RETURNING user_id, media_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission
+`
+
+type UpsertUserMediaStateParams struct {
+	UserID   int32
+	MediaID  int32
+	Viewed   interface{}
+	Progress interface{}
+	Like     interface{}
+	Dislike  interface{}
+	Favorite interface{}
+	Metadata interface{}
+}
+
+func (q *Queries) UpsertUserMediaState(ctx context.Context, arg UpsertUserMediaStateParams) (UserMedia, error) {
+	row := q.db.QueryRow(ctx, upsertUserMediaState,
+		arg.UserID,
+		arg.MediaID,
+		arg.Viewed,
+		arg.Progress,
+		arg.Like,
+		arg.Dislike,
+		arg.Favorite,
+		arg.Metadata,
 	)
 	var i UserMedia
 	err := row.Scan(
