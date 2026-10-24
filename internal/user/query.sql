@@ -62,15 +62,6 @@ FROM "user" WHERE id = $1 LIMIT 1;
 SELECT id, name, created, modified, deleted, profile, bio, role_id, metadata
 FROM "user" ORDER BY id;
 
--- name: GetUserAuthByID :one
-SELECT id, name, email, phone, password FROM "user" WHERE id = $1 LIMIT 1;
-
--- name: GetUserAuthByEmail :one
-SELECT id, name, email, phone, password FROM "user" WHERE email = $1 LIMIT 1;
-
--- name: GetUserAuthByPhone :one
-SELECT id, name, email, phone, password FROM "user" WHERE phone = $1 LIMIT 1;
-
 -- name: UpdateUser :one
 UPDATE "user" SET
     profile = COALESCE(sqlc.narg('profile'), profile),

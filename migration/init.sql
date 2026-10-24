@@ -6,6 +6,7 @@ CREATE TYPE task_status AS ENUM ('pending', 'processing', 'completed', 'failed')
 CREATE TABLE role (
     id SERIAL PRIMARY KEY,
     name VARCHAR(255) NOT NULL UNIQUE,
+    privilege INT DEFAULT 0,
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     metadata JSONB NOT NULL DEFAULT '{}'::JSONB

@@ -150,7 +150,7 @@ func (s *Service) CreateUserBasic(ctx context.Context, name string) (*PublicUser
 }
 
 func (s *Service) CreateUser(ctx context.Context, params CreateUserRequest) (*PublicUserProfile, error) {
-	password, error := GeneratePassword(*params.Password)
+	password, error := util.GeneratePassword(*params.Password)
 	if error != nil {
 		return nil, error
 	}
@@ -375,8 +375,13 @@ func (s *Service) UpdateUserPhone(ctx context.Context, id int32, phone string) (
 }
 
 func (s *Service) UpdateUserPassword(ctx context.Context, id int32, password string) (*PublicUserProfile, error) {
+	hashedPassword, error := util.GeneratePassword(password)
+	if error != nil {
+		return nil, error
+	}
+
 	rst, error := s.queries.UpdateUserPassword(ctx,
-		postgres_db.UpdateUserPasswordParams{ID: id, Password: util.ToPgText(&password)},
+		postgres_db.UpdateUserPasswordParams{ID: id, Password: util.ToPgText(&hashedPassword)},
 	)
 
 	if error != nil {

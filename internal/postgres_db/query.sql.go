@@ -13,7 +13,7 @@ import (
 
 const createRole = `-- name: CreateRole :one
 INSERT INTO role (name, metadata)
-VALUES ($1, COALESCE($2, '{}'::jsonb)) RETURNING id, name, created, modified, metadata
+VALUES ($1, COALESCE($2, '{}'::jsonb)) RETURNING id, name, privilege, created, modified, metadata
 `
 
 type CreateRoleParams struct {
@@ -27,6 +27,7 @@ func (q *Queries) CreateRole(ctx context.Context, arg CreateRoleParams) (Role, e
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
+		&i.Privilege,
 		&i.Created,
 		&i.Modified,
 		&i.Metadata,
@@ -38,7 +39,7 @@ const createRoleBasic = `-- name: CreateRoleBasic :one
 
 
 INSERT INTO role (name)
-VALUES ($1) RETURNING id, name, created, modified, metadata
+VALUES ($1) RETURNING id, name, privilege, created, modified, metadata
 `
 
 // Role Methods
@@ -48,6 +49,7 @@ func (q *Queries) CreateRoleBasic(ctx context.Context, name string) (Role, error
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
+		&i.Privilege,
 		&i.Created,
 		&i.Modified,
 		&i.Metadata,
@@ -394,7 +396,7 @@ func (q *Queries) GetMedia(ctx context.Context, id int32) (Media, error) {
 }
 
 const getRole = `-- name: GetRole :one
-SELECT id, name, created, modified, metadata FROM role WHERE id = $1 LIMIT 1
+SELECT id, name, privilege, created, modified, metadata FROM role WHERE id = $1 LIMIT 1
 `
 
 func (q *Queries) GetRole(ctx context.Context, id int32) (Role, error) {
@@ -403,6 +405,7 @@ func (q *Queries) GetRole(ctx context.Context, id int32) (Role, error) {
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
+		&i.Privilege,
 		&i.Created,
 		&i.Modified,
 		&i.Metadata,
@@ -510,15 +513,17 @@ func (q *Queries) GetUserAConnectionsByType(ctx context.Context, arg GetUserACon
 }
 
 const getUserAuthByEmail = `-- name: GetUserAuthByEmail :one
-SELECT id, name, email, phone, password FROM "user" WHERE email = $1 LIMIT 1
+SELECT u.id, u.password, u.role_id, r.privilege
+FROM "user" AS u
+INNER JOIN "role" AS r ON r.id = u.role_id
+WHERE u.email = $1
 `
 
 type GetUserAuthByEmailRow struct {
-	ID       int32
-	Name     string
-	Email    pgtype.Text
-	Phone    pgtype.Text
-	Password pgtype.Text
+	ID        int32
+	Password  pgtype.Text
+	RoleID    pgtype.Int4
+	Privilege pgtype.Int4
 }
 
 func (q *Queries) GetUserAuthByEmail(ctx context.Context, email pgtype.Text) (GetUserAuthByEmailRow, error) {
@@ -526,24 +531,25 @@ func (q *Queries) GetUserAuthByEmail(ctx context.Context, email pgtype.Text) (Ge
 	var i GetUserAuthByEmailRow
 	err := row.Scan(
 		&i.ID,
-		&i.Name,
-		&i.Email,
-		&i.Phone,
 		&i.Password,
+		&i.RoleID,
+		&i.Privilege,
 	)
 	return i, err
 }
 
 const getUserAuthByID = `-- name: GetUserAuthByID :one
-SELECT id, name, email, phone, password FROM "user" WHERE id = $1 LIMIT 1
+SELECT u.id, u.password, u.role_id, r.privilege
+FROM "user" AS u
+INNER JOIN "role" AS r ON r.id = u.role_id
+WHERE u.id = $1
 `
 
 type GetUserAuthByIDRow struct {
-	ID       int32
-	Name     string
-	Email    pgtype.Text
-	Phone    pgtype.Text
-	Password pgtype.Text
+	ID        int32
+	Password  pgtype.Text
+	RoleID    pgtype.Int4
+	Privilege pgtype.Int4
 }
 
 func (q *Queries) GetUserAuthByID(ctx context.Context, id int32) (GetUserAuthByIDRow, error) {
@@ -551,24 +557,51 @@ func (q *Queries) GetUserAuthByID(ctx context.Context, id int32) (GetUserAuthByI
 	var i GetUserAuthByIDRow
 	err := row.Scan(
 		&i.ID,
-		&i.Name,
-		&i.Email,
-		&i.Phone,
 		&i.Password,
+		&i.RoleID,
+		&i.Privilege,
+	)
+	return i, err
+}
+
+const getUserAuthByName = `-- name: GetUserAuthByName :one
+SELECT u.id, u.password, u.role_id, r.privilege
+FROM "user" AS u
+INNER JOIN "role" AS r ON r.id = u.role_id
+WHERE u.name = $1
+`
+
+type GetUserAuthByNameRow struct {
+	ID        int32
+	Password  pgtype.Text
+	RoleID    pgtype.Int4
+	Privilege pgtype.Int4
+}
+
+func (q *Queries) GetUserAuthByName(ctx context.Context, name string) (GetUserAuthByNameRow, error) {
+	row := q.db.QueryRow(ctx, getUserAuthByName, name)
+	var i GetUserAuthByNameRow
+	err := row.Scan(
+		&i.ID,
+		&i.Password,
+		&i.RoleID,
+		&i.Privilege,
 	)
 	return i, err
 }
 
 const getUserAuthByPhone = `-- name: GetUserAuthByPhone :one
-SELECT id, name, email, phone, password FROM "user" WHERE phone = $1 LIMIT 1
+SELECT u.id, u.password, u.role_id, r.privilege
+FROM "user" AS u
+INNER JOIN "role" AS r ON r.id = u.role_id
+WHERE u.phone = $1
 `
 
 type GetUserAuthByPhoneRow struct {
-	ID       int32
-	Name     string
-	Email    pgtype.Text
-	Phone    pgtype.Text
-	Password pgtype.Text
+	ID        int32
+	Password  pgtype.Text
+	RoleID    pgtype.Int4
+	Privilege pgtype.Int4
 }
 
 func (q *Queries) GetUserAuthByPhone(ctx context.Context, phone pgtype.Text) (GetUserAuthByPhoneRow, error) {
@@ -576,10 +609,9 @@ func (q *Queries) GetUserAuthByPhone(ctx context.Context, phone pgtype.Text) (Ge
 	var i GetUserAuthByPhoneRow
 	err := row.Scan(
 		&i.ID,
-		&i.Name,
-		&i.Email,
-		&i.Phone,
 		&i.Password,
+		&i.RoleID,
+		&i.Privilege,
 	)
 	return i, err
 }
@@ -898,7 +930,7 @@ func (q *Queries) ListMedia(ctx context.Context) ([]Media, error) {
 }
 
 const listRoles = `-- name: ListRoles :many
-SELECT id, name, created, modified, metadata FROM role ORDER BY id
+SELECT id, name, privilege, created, modified, metadata FROM role ORDER BY id
 `
 
 func (q *Queries) ListRoles(ctx context.Context) ([]Role, error) {
@@ -913,6 +945,7 @@ func (q *Queries) ListRoles(ctx context.Context) ([]Role, error) {
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
+			&i.Privilege,
 			&i.Created,
 			&i.Modified,
 			&i.Metadata,
@@ -1006,7 +1039,7 @@ const updateRole = `-- name: UpdateRole :one
 UPDATE role SET
     name = COALESCE($2, name), modified = NOW(),
     metadata = COALESCE($3, metadata)
-WHERE id = $1 RETURNING id, name, created, modified, metadata
+WHERE id = $1 RETURNING id, name, privilege, created, modified, metadata
 `
 
 type UpdateRoleParams struct {
@@ -1021,6 +1054,7 @@ func (q *Queries) UpdateRole(ctx context.Context, arg UpdateRoleParams) (Role, e
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
+		&i.Privilege,
 		&i.Created,
 		&i.Modified,
 		&i.Metadata,

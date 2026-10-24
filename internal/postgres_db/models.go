@@ -197,11 +197,12 @@ type Queue struct {
 }
 
 type Role struct {
-	ID       int32
-	Name     string
-	Created  pgtype.Timestamptz
-	Modified pgtype.Timestamptz
-	Metadata []byte
+	ID        int32
+	Name      string
+	Privilege pgtype.Int4
+	Created   pgtype.Timestamptz
+	Modified  pgtype.Timestamptz
+	Metadata  []byte
 }
 
 type Tag struct {
