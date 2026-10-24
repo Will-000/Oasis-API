@@ -23,6 +23,9 @@ services:
     build: .
     ports:
       - "8080:8080"
+    environment:
+      - ADMIN_NAME=Admin
+      - ADMIN_PASSWORD=password123
     depends_on:
       db:
         condition: service_healthy

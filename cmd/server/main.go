@@ -1,7 +1,9 @@
 package main
 
 import (
+	"Oasis-Go/internal/bootstraps"
 	"Oasis-Go/internal/postgres_db"
+	"Oasis-Go/internal/role"
 	"Oasis-Go/internal/user"
 	"context"
 	"fmt"
@@ -38,14 +40,24 @@ func main() {
 	// SQLC Queries
 	queries := postgres_db.New(db)
 
+	// Bootstrapping
+	err = bootstraps.BootstrapAdmin(ctx, queries)
+	if err != nil {
+		log.Fatalf("Failed to bootstrap admin: %v", err)
+	}
+
 	// Router
 	r := chi.NewRouter()
 
 	userService := user.NewService(queries)
 	userHandler := user.NewHandler(userService)
 
+	roleService := role.NewService(queries)
+	roleHandler := role.NewHandler(roleService)
+
 	r.Route("/api/v1", func(r chi.Router) {
 		userHandler.RegisterRoutes(r)
+		roleHandler.RegisterRoutes(r)
 	})
 
 	fmt.Println("API service running on port 8080.")

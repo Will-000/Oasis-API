@@ -15,24 +15,6 @@ const (
 	Owner Permissions = "owner"
 )
 
-type PublicRole struct {
-	ID       int32           `json:"id"`
-	Name     string          `json:"name"`
-	Created  time.Time       `json:"created"`
-	Modified time.Time       `json:"modified"`
-	Metadata json.RawMessage `json:"metadata"`
-}
-
-func ToPublicRole(dbm *postgres_db.Role) PublicRole {
-	return PublicRole{
-		ID:       dbm.ID,
-		Name:     dbm.Name,
-		Created:  dbm.Created.Time,
-		Modified: dbm.Modified.Time,
-		Metadata: dbm.Metadata,
-	}
-}
-
 type PublicUserProfile struct {
 	ID       int32           `json:"id"`
 	Name     string          `json:"name"`

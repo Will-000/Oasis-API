@@ -11,6 +11,52 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const bootstrapAdmin = `-- name: BootstrapAdmin :exec
+INSERT INTO "user"(name, password, role_id) SELECT $1, $2, r.id
+FROM role AS r WHERE r.name = 'Administrator'
+ON CONFLICT (name) DO NOTHING
+`
+
+type BootstrapAdminParams struct {
+	Name     string
+	Password pgtype.Text
+}
+
+func (q *Queries) BootstrapAdmin(ctx context.Context, arg BootstrapAdminParams) error {
+	_, err := q.db.Exec(ctx, bootstrapAdmin, arg.Name, arg.Password)
+	return err
+}
+
+const bootstrapRoles = `-- name: BootstrapRoles :exec
+INSERT INTO role(name, privilege) VALUES
+('Administrator', 100),
+('Moderator', 50),
+('Standard User', 10)
+ON CONFLICT (name) DO NOTHING
+`
+
+func (q *Queries) BootstrapRoles(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, bootstrapRoles)
+	return err
+}
+
+const checkForAdmin = `-- name: CheckForAdmin :one
+SELECT id, name, password FROM "user" WHERE name = $1
+`
+
+type CheckForAdminRow struct {
+	ID       int32
+	Name     string
+	Password pgtype.Text
+}
+
+func (q *Queries) CheckForAdmin(ctx context.Context, name string) (CheckForAdminRow, error) {
+	row := q.db.QueryRow(ctx, checkForAdmin, name)
+	var i CheckForAdminRow
+	err := row.Scan(&i.ID, &i.Name, &i.Password)
+	return i, err
+}
+
 const createRole = `-- name: CreateRole :one
 INSERT INTO role (name, metadata)
 VALUES ($1, COALESCE($2, '{}'::jsonb)) RETURNING id, name, privilege, created, modified, metadata
@@ -1033,6 +1079,22 @@ func (q *Queries) RecoverUser(ctx context.Context, id int32) (RecoverUserRow, er
 		&i.Deleted,
 	)
 	return i, err
+}
+
+const resetAdminPassword = `-- name: ResetAdminPassword :exec
+UPDATE "user" SET
+    password = $2
+WHERE id = $1
+`
+
+type ResetAdminPasswordParams struct {
+	ID       int32
+	Password pgtype.Text
+}
+
+func (q *Queries) ResetAdminPassword(ctx context.Context, arg ResetAdminPasswordParams) error {
+	_, err := q.db.Exec(ctx, resetAdminPassword, arg.ID, arg.Password)
+	return err
 }
 
 const updateRole = `-- name: UpdateRole :one
