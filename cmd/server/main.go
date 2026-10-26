@@ -1,14 +1,18 @@
 package main
 
 import (
+	"Oasis-Go/internal/api/login"
+	"Oasis-Go/internal/api/role"
+	"Oasis-Go/internal/api/user"
 	"Oasis-Go/internal/bootstraps"
+	"Oasis-Go/internal/config"
+	"Oasis-Go/internal/middleware"
 	"Oasis-Go/internal/postgres_db"
-	"Oasis-Go/internal/role"
-	"Oasis-Go/internal/user"
 	"context"
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -55,9 +59,41 @@ func main() {
 	roleService := role.NewService(queries)
 	roleHandler := role.NewHandler(roleService)
 
+	jwtSecret := os.Getenv("JWT_SECRET")
+
+	loginService := login.NewService(queries, jwtSecret)
+	loginHandler := login.NewHandler(loginService)
+
 	r.Route("/api/v1", func(r chi.Router) {
-		userHandler.RegisterRoutes(r)
-		roleHandler.RegisterRoutes(r)
+		// Public Routes
+		loginHandler.RegisterRoutes(r)
+		userHandler.RegisterPublicRoutes(r)
+		roleHandler.RegisterPublicRoutes(r)
+
+		// Logged in Routes
+		r.Group(func(r chi.Router) {
+			r.Use(middleware.AuthMiddleware([]byte(jwtSecret)))
+
+			// User Routes
+			r.Group(func(r chi.Router) {
+				r.Use(middleware.RequirePrivilege(config.PrivilegeUser))
+
+				userHandler.RegisterPrivateRoutes(r)
+			})
+
+			// Moderator Routes
+			r.Group(func(r chi.Router) {
+				r.Use(middleware.RequirePrivilege(config.PrivilegeModerator))
+
+				roleHandler.RegisterPrivateRoutes(r)
+			})
+
+			// Admin Routes
+			r.Group(func(r chi.Router) {
+				r.Use(middleware.RequirePrivilege(config.PrivilegeAdmin))
+
+			})
+		})
 	})
 
 	fmt.Println("API service running on port 8080.")

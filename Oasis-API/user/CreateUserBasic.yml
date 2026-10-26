@@ -13,7 +13,7 @@ http:
     type: json
     data: |-
       {
-        "name": "admin"
+        "name": "John"
       }
   auth: inherit
 

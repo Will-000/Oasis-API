@@ -26,6 +26,7 @@ services:
     environment:
       - ADMIN_NAME=Admin
       - ADMIN_PASSWORD=password123
+      - JWT_SECRET=my_secret_secret
     depends_on:
       db:
         condition: service_healthy

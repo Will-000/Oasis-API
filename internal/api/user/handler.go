@@ -15,11 +15,12 @@ func NewHandler(s *Service) *Handler {
 	return &Handler{service: s}
 }
 
-func (h *Handler) RegisterRoutes(r chi.Router) {
+func (h *Handler) RegisterPublicRoutes(r chi.Router) {
 	r.Post("/users", h.CreateUserHandler)
-	// r.Get("/users/{id}", h.GetUserHandler)
-	// r.Patch("/users/{id}", h.UpdateUserHandler)
-	// r.Delete("/users/{id}", h.DeleteUserHandler)
+}
+
+func (h *Handler) RegisterPrivateRoutes(r chi.Router) {
+	// r.Post("/users", h.CreateUserHandler)
 }
 
 func (h *Handler) CreateUserHandler(w http.ResponseWriter, r *http.Request) {
@@ -34,7 +35,7 @@ func (h *Handler) CreateUserHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Call Service
-	user, err := h.service.queries.CreateUserBasic(r.Context(), req.Name)
+	user, err := h.service.CreateUserBasic(r.Context(), req.Name)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
