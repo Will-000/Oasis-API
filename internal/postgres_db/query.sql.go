@@ -884,6 +884,42 @@ func (q *Queries) GetUsersMediaState(ctx context.Context, userID int32) ([]UserM
 	return items, nil
 }
 
+const listAllRoles = `-- name: ListAllRoles :many
+SELECT id, name, privilege, created, modified, metadata FROM role ORDER BY id ASC LIMIT $1 OFFSET $2
+`
+
+type ListAllRolesParams struct {
+	Limit  int32
+	Offset int32
+}
+
+func (q *Queries) ListAllRoles(ctx context.Context, arg ListAllRolesParams) ([]Role, error) {
+	rows, err := q.db.Query(ctx, listAllRoles, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Role
+	for rows.Next() {
+		var i Role
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Privilege,
+			&i.Created,
+			&i.Modified,
+			&i.Metadata,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAllUsers = `-- name: ListAllUsers :many
 SELECT id, name, created, modified, deleted, profile, bio, role_id, metadata
 FROM "user" ORDER BY id
@@ -975,12 +1011,654 @@ func (q *Queries) ListMedia(ctx context.Context) ([]Media, error) {
 	return items, nil
 }
 
-const listRoles = `-- name: ListRoles :many
-SELECT id, name, privilege, created, modified, metadata FROM role ORDER BY id
+const listRolesCreatedASC = `-- name: ListRolesCreatedASC :many
+SELECT id, name, privilege, created, modified, metadata FROM role
+WHERE ($3::text IS NULL OR name ILIKE '%' || $3 || '%')
+    AND ($4::int4 IS NULL OR id >= $4)
+    AND ($5::int4 IS NULL OR id <= $5)
+    AND ($6::int4 IS NULL OR privilege >= $6)
+    AND ($7::int4 IS NULL OR privilege <= $7)
+    AND ($8::timestamptz IS NULL OR created >= $8)
+    AND ($9::timestamptz IS NULL OR created <= $9)
+    AND ($10::timestamptz IS NULL OR modified >= $10)
+    AND ($11::timestamptz IS NULL OR modified <= $11)
+ORDER BY created ASC LIMIT $1 OFFSET $2
 `
 
-func (q *Queries) ListRoles(ctx context.Context) ([]Role, error) {
-	rows, err := q.db.Query(ctx, listRoles)
+type ListRolesCreatedASCParams struct {
+	Limit        int32
+	Offset       int32
+	Name         pgtype.Text
+	IDMin        pgtype.Int4
+	IDMax        pgtype.Int4
+	PrivilegeMin pgtype.Int4
+	PrivilegeMax pgtype.Int4
+	CreatedMin   pgtype.Timestamptz
+	CreatedMax   pgtype.Timestamptz
+	ModifiedMin  pgtype.Timestamptz
+	ModifiedMax  pgtype.Timestamptz
+}
+
+func (q *Queries) ListRolesCreatedASC(ctx context.Context, arg ListRolesCreatedASCParams) ([]Role, error) {
+	rows, err := q.db.Query(ctx, listRolesCreatedASC,
+		arg.Limit,
+		arg.Offset,
+		arg.Name,
+		arg.IDMin,
+		arg.IDMax,
+		arg.PrivilegeMin,
+		arg.PrivilegeMax,
+		arg.CreatedMin,
+		arg.CreatedMax,
+		arg.ModifiedMin,
+		arg.ModifiedMax,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Role
+	for rows.Next() {
+		var i Role
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Privilege,
+			&i.Created,
+			&i.Modified,
+			&i.Metadata,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRolesCreatedDESC = `-- name: ListRolesCreatedDESC :many
+SELECT id, name, privilege, created, modified, metadata FROM role
+WHERE ($3::text IS NULL OR name ILIKE '%' || $3 || '%')
+    AND ($4::int4 IS NULL OR id >= $4)
+    AND ($5::int4 IS NULL OR id <= $5)
+    AND ($6::int4 IS NULL OR privilege >= $6)
+    AND ($7::int4 IS NULL OR privilege <= $7)
+    AND ($8::timestamptz IS NULL OR created >= $8)
+    AND ($9::timestamptz IS NULL OR created <= $9)
+    AND ($10::timestamptz IS NULL OR modified >= $10)
+    AND ($11::timestamptz IS NULL OR modified <= $11)
+ORDER BY created DESC LIMIT $1 OFFSET $2
+`
+
+type ListRolesCreatedDESCParams struct {
+	Limit        int32
+	Offset       int32
+	Name         pgtype.Text
+	IDMin        pgtype.Int4
+	IDMax        pgtype.Int4
+	PrivilegeMin pgtype.Int4
+	PrivilegeMax pgtype.Int4
+	CreatedMin   pgtype.Timestamptz
+	CreatedMax   pgtype.Timestamptz
+	ModifiedMin  pgtype.Timestamptz
+	ModifiedMax  pgtype.Timestamptz
+}
+
+func (q *Queries) ListRolesCreatedDESC(ctx context.Context, arg ListRolesCreatedDESCParams) ([]Role, error) {
+	rows, err := q.db.Query(ctx, listRolesCreatedDESC,
+		arg.Limit,
+		arg.Offset,
+		arg.Name,
+		arg.IDMin,
+		arg.IDMax,
+		arg.PrivilegeMin,
+		arg.PrivilegeMax,
+		arg.CreatedMin,
+		arg.CreatedMax,
+		arg.ModifiedMin,
+		arg.ModifiedMax,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Role
+	for rows.Next() {
+		var i Role
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Privilege,
+			&i.Created,
+			&i.Modified,
+			&i.Metadata,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRolesIDASC = `-- name: ListRolesIDASC :many
+
+
+SELECT id, name, privilege, created, modified, metadata FROM role
+WHERE ($3::text IS NULL OR name ILIKE '%' || $3 || '%')
+    AND ($4::int4 IS NULL OR id >= $4)
+    AND ($5::int4 IS NULL OR id <= $5)
+    AND ($6::int4 IS NULL OR privilege >= $6)
+    AND ($7::int4 IS NULL OR privilege <= $7)
+    AND ($8::timestamptz IS NULL OR created >= $8)
+    AND ($9::timestamptz IS NULL OR created <= $9)
+    AND ($10::timestamptz IS NULL OR modified >= $10)
+    AND ($11::timestamptz IS NULL OR modified <= $11)
+ORDER BY id ASC LIMIT $1 OFFSET $2
+`
+
+type ListRolesIDASCParams struct {
+	Limit        int32
+	Offset       int32
+	Name         pgtype.Text
+	IDMin        pgtype.Int4
+	IDMax        pgtype.Int4
+	PrivilegeMin pgtype.Int4
+	PrivilegeMax pgtype.Int4
+	CreatedMin   pgtype.Timestamptz
+	CreatedMax   pgtype.Timestamptz
+	ModifiedMin  pgtype.Timestamptz
+	ModifiedMax  pgtype.Timestamptz
+}
+
+// Listings
+func (q *Queries) ListRolesIDASC(ctx context.Context, arg ListRolesIDASCParams) ([]Role, error) {
+	rows, err := q.db.Query(ctx, listRolesIDASC,
+		arg.Limit,
+		arg.Offset,
+		arg.Name,
+		arg.IDMin,
+		arg.IDMax,
+		arg.PrivilegeMin,
+		arg.PrivilegeMax,
+		arg.CreatedMin,
+		arg.CreatedMax,
+		arg.ModifiedMin,
+		arg.ModifiedMax,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Role
+	for rows.Next() {
+		var i Role
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Privilege,
+			&i.Created,
+			&i.Modified,
+			&i.Metadata,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRolesIDDESC = `-- name: ListRolesIDDESC :many
+SELECT id, name, privilege, created, modified, metadata FROM role
+WHERE ($3::text IS NULL OR name ILIKE '%' || $3 || '%')
+    AND ($4::int4 IS NULL OR id >= $4)
+    AND ($5::int4 IS NULL OR id <= $5)
+    AND ($6::int4 IS NULL OR privilege >= $6)
+    AND ($7::int4 IS NULL OR privilege <= $7)
+    AND ($8::timestamptz IS NULL OR created >= $8)
+    AND ($9::timestamptz IS NULL OR created <= $9)
+    AND ($10::timestamptz IS NULL OR modified >= $10)
+    AND ($11::timestamptz IS NULL OR modified <= $11)
+ORDER BY id DESC LIMIT $1 OFFSET $2
+`
+
+type ListRolesIDDESCParams struct {
+	Limit        int32
+	Offset       int32
+	Name         pgtype.Text
+	IDMin        pgtype.Int4
+	IDMax        pgtype.Int4
+	PrivilegeMin pgtype.Int4
+	PrivilegeMax pgtype.Int4
+	CreatedMin   pgtype.Timestamptz
+	CreatedMax   pgtype.Timestamptz
+	ModifiedMin  pgtype.Timestamptz
+	ModifiedMax  pgtype.Timestamptz
+}
+
+func (q *Queries) ListRolesIDDESC(ctx context.Context, arg ListRolesIDDESCParams) ([]Role, error) {
+	rows, err := q.db.Query(ctx, listRolesIDDESC,
+		arg.Limit,
+		arg.Offset,
+		arg.Name,
+		arg.IDMin,
+		arg.IDMax,
+		arg.PrivilegeMin,
+		arg.PrivilegeMax,
+		arg.CreatedMin,
+		arg.CreatedMax,
+		arg.ModifiedMin,
+		arg.ModifiedMax,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Role
+	for rows.Next() {
+		var i Role
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Privilege,
+			&i.Created,
+			&i.Modified,
+			&i.Metadata,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRolesModifiedASC = `-- name: ListRolesModifiedASC :many
+SELECT id, name, privilege, created, modified, metadata FROM role
+WHERE ($3::text IS NULL OR name ILIKE '%' || $3 || '%')
+    AND ($4::int4 IS NULL OR id >= $4)
+    AND ($5::int4 IS NULL OR id <= $5)
+    AND ($6::int4 IS NULL OR privilege >= $6)
+    AND ($7::int4 IS NULL OR privilege <= $7)
+    AND ($8::timestamptz IS NULL OR created >= $8)
+    AND ($9::timestamptz IS NULL OR created <= $9)
+    AND ($10::timestamptz IS NULL OR modified >= $10)
+    AND ($11::timestamptz IS NULL OR modified <= $11)
+ORDER BY modified ASC LIMIT $1 OFFSET $2
+`
+
+type ListRolesModifiedASCParams struct {
+	Limit        int32
+	Offset       int32
+	Name         pgtype.Text
+	IDMin        pgtype.Int4
+	IDMax        pgtype.Int4
+	PrivilegeMin pgtype.Int4
+	PrivilegeMax pgtype.Int4
+	CreatedMin   pgtype.Timestamptz
+	CreatedMax   pgtype.Timestamptz
+	ModifiedMin  pgtype.Timestamptz
+	ModifiedMax  pgtype.Timestamptz
+}
+
+func (q *Queries) ListRolesModifiedASC(ctx context.Context, arg ListRolesModifiedASCParams) ([]Role, error) {
+	rows, err := q.db.Query(ctx, listRolesModifiedASC,
+		arg.Limit,
+		arg.Offset,
+		arg.Name,
+		arg.IDMin,
+		arg.IDMax,
+		arg.PrivilegeMin,
+		arg.PrivilegeMax,
+		arg.CreatedMin,
+		arg.CreatedMax,
+		arg.ModifiedMin,
+		arg.ModifiedMax,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Role
+	for rows.Next() {
+		var i Role
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Privilege,
+			&i.Created,
+			&i.Modified,
+			&i.Metadata,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRolesModifiedDESC = `-- name: ListRolesModifiedDESC :many
+SELECT id, name, privilege, created, modified, metadata FROM role
+WHERE ($3::text IS NULL OR name ILIKE '%' || $3 || '%')
+    AND ($4::int4 IS NULL OR id >= $4)
+    AND ($5::int4 IS NULL OR id <= $5)
+    AND ($6::int4 IS NULL OR privilege >= $6)
+    AND ($7::int4 IS NULL OR privilege <= $7)
+    AND ($8::timestamptz IS NULL OR created >= $8)
+    AND ($9::timestamptz IS NULL OR created <= $9)
+    AND ($10::timestamptz IS NULL OR modified >= $10)
+    AND ($11::timestamptz IS NULL OR modified <= $11)
+ORDER BY modified DESC LIMIT $1 OFFSET $2
+`
+
+type ListRolesModifiedDESCParams struct {
+	Limit        int32
+	Offset       int32
+	Name         pgtype.Text
+	IDMin        pgtype.Int4
+	IDMax        pgtype.Int4
+	PrivilegeMin pgtype.Int4
+	PrivilegeMax pgtype.Int4
+	CreatedMin   pgtype.Timestamptz
+	CreatedMax   pgtype.Timestamptz
+	ModifiedMin  pgtype.Timestamptz
+	ModifiedMax  pgtype.Timestamptz
+}
+
+func (q *Queries) ListRolesModifiedDESC(ctx context.Context, arg ListRolesModifiedDESCParams) ([]Role, error) {
+	rows, err := q.db.Query(ctx, listRolesModifiedDESC,
+		arg.Limit,
+		arg.Offset,
+		arg.Name,
+		arg.IDMin,
+		arg.IDMax,
+		arg.PrivilegeMin,
+		arg.PrivilegeMax,
+		arg.CreatedMin,
+		arg.CreatedMax,
+		arg.ModifiedMin,
+		arg.ModifiedMax,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Role
+	for rows.Next() {
+		var i Role
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Privilege,
+			&i.Created,
+			&i.Modified,
+			&i.Metadata,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRolesNameASC = `-- name: ListRolesNameASC :many
+SELECT id, name, privilege, created, modified, metadata FROM role
+WHERE ($3::text IS NULL OR name ILIKE '%' || $3 || '%')
+    AND ($4::int4 IS NULL OR id >= $4)
+    AND ($5::int4 IS NULL OR id <= $5)
+    AND ($6::int4 IS NULL OR privilege >= $6)
+    AND ($7::int4 IS NULL OR privilege <= $7)
+    AND ($8::timestamptz IS NULL OR created >= $8)
+    AND ($9::timestamptz IS NULL OR created <= $9)
+    AND ($10::timestamptz IS NULL OR modified >= $10)
+    AND ($11::timestamptz IS NULL OR modified <= $11)
+ORDER BY name ASC LIMIT $1 OFFSET $2
+`
+
+type ListRolesNameASCParams struct {
+	Limit        int32
+	Offset       int32
+	Name         pgtype.Text
+	IDMin        pgtype.Int4
+	IDMax        pgtype.Int4
+	PrivilegeMin pgtype.Int4
+	PrivilegeMax pgtype.Int4
+	CreatedMin   pgtype.Timestamptz
+	CreatedMax   pgtype.Timestamptz
+	ModifiedMin  pgtype.Timestamptz
+	ModifiedMax  pgtype.Timestamptz
+}
+
+func (q *Queries) ListRolesNameASC(ctx context.Context, arg ListRolesNameASCParams) ([]Role, error) {
+	rows, err := q.db.Query(ctx, listRolesNameASC,
+		arg.Limit,
+		arg.Offset,
+		arg.Name,
+		arg.IDMin,
+		arg.IDMax,
+		arg.PrivilegeMin,
+		arg.PrivilegeMax,
+		arg.CreatedMin,
+		arg.CreatedMax,
+		arg.ModifiedMin,
+		arg.ModifiedMax,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Role
+	for rows.Next() {
+		var i Role
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Privilege,
+			&i.Created,
+			&i.Modified,
+			&i.Metadata,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRolesNameDESC = `-- name: ListRolesNameDESC :many
+SELECT id, name, privilege, created, modified, metadata FROM role
+WHERE ($3::text IS NULL OR name ILIKE '%' || $3 || '%')
+    AND ($4::int4 IS NULL OR id >= $4)
+    AND ($5::int4 IS NULL OR id <= $5)
+    AND ($6::int4 IS NULL OR privilege >= $6)
+    AND ($7::int4 IS NULL OR privilege <= $7)
+    AND ($8::timestamptz IS NULL OR created >= $8)
+    AND ($9::timestamptz IS NULL OR created <= $9)
+    AND ($10::timestamptz IS NULL OR modified >= $10)
+    AND ($11::timestamptz IS NULL OR modified <= $11)
+ORDER BY name DESC LIMIT $1 OFFSET $2
+`
+
+type ListRolesNameDESCParams struct {
+	Limit        int32
+	Offset       int32
+	Name         pgtype.Text
+	IDMin        pgtype.Int4
+	IDMax        pgtype.Int4
+	PrivilegeMin pgtype.Int4
+	PrivilegeMax pgtype.Int4
+	CreatedMin   pgtype.Timestamptz
+	CreatedMax   pgtype.Timestamptz
+	ModifiedMin  pgtype.Timestamptz
+	ModifiedMax  pgtype.Timestamptz
+}
+
+func (q *Queries) ListRolesNameDESC(ctx context.Context, arg ListRolesNameDESCParams) ([]Role, error) {
+	rows, err := q.db.Query(ctx, listRolesNameDESC,
+		arg.Limit,
+		arg.Offset,
+		arg.Name,
+		arg.IDMin,
+		arg.IDMax,
+		arg.PrivilegeMin,
+		arg.PrivilegeMax,
+		arg.CreatedMin,
+		arg.CreatedMax,
+		arg.ModifiedMin,
+		arg.ModifiedMax,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Role
+	for rows.Next() {
+		var i Role
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Privilege,
+			&i.Created,
+			&i.Modified,
+			&i.Metadata,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRolesPrivilegeASC = `-- name: ListRolesPrivilegeASC :many
+SELECT id, name, privilege, created, modified, metadata FROM role
+WHERE ($3::text IS NULL OR name ILIKE '%' || $3 || '%')
+    AND ($4::int4 IS NULL OR id >= $4)
+    AND ($5::int4 IS NULL OR id <= $5)
+    AND ($6::int4 IS NULL OR privilege >= $6)
+    AND ($7::int4 IS NULL OR privilege <= $7)
+    AND ($8::timestamptz IS NULL OR created >= $8)
+    AND ($9::timestamptz IS NULL OR created <= $9)
+    AND ($10::timestamptz IS NULL OR modified >= $10)
+    AND ($11::timestamptz IS NULL OR modified <= $11)
+ORDER BY privilege ASC LIMIT $1 OFFSET $2
+`
+
+type ListRolesPrivilegeASCParams struct {
+	Limit        int32
+	Offset       int32
+	Name         pgtype.Text
+	IDMin        pgtype.Int4
+	IDMax        pgtype.Int4
+	PrivilegeMin pgtype.Int4
+	PrivilegeMax pgtype.Int4
+	CreatedMin   pgtype.Timestamptz
+	CreatedMax   pgtype.Timestamptz
+	ModifiedMin  pgtype.Timestamptz
+	ModifiedMax  pgtype.Timestamptz
+}
+
+func (q *Queries) ListRolesPrivilegeASC(ctx context.Context, arg ListRolesPrivilegeASCParams) ([]Role, error) {
+	rows, err := q.db.Query(ctx, listRolesPrivilegeASC,
+		arg.Limit,
+		arg.Offset,
+		arg.Name,
+		arg.IDMin,
+		arg.IDMax,
+		arg.PrivilegeMin,
+		arg.PrivilegeMax,
+		arg.CreatedMin,
+		arg.CreatedMax,
+		arg.ModifiedMin,
+		arg.ModifiedMax,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Role
+	for rows.Next() {
+		var i Role
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Privilege,
+			&i.Created,
+			&i.Modified,
+			&i.Metadata,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRolesPrivilegeDESC = `-- name: ListRolesPrivilegeDESC :many
+SELECT id, name, privilege, created, modified, metadata FROM role
+WHERE ($3::text IS NULL OR name ILIKE '%' || $3 || '%')
+    AND ($4::int4 IS NULL OR id >= $4)
+    AND ($5::int4 IS NULL OR id <= $5)
+    AND ($6::int4 IS NULL OR privilege >= $6)
+    AND ($7::int4 IS NULL OR privilege <= $7)
+    AND ($8::timestamptz IS NULL OR created >= $8)
+    AND ($9::timestamptz IS NULL OR created <= $9)
+    AND ($10::timestamptz IS NULL OR modified >= $10)
+    AND ($11::timestamptz IS NULL OR modified <= $11)
+ORDER BY privilege DESC LIMIT $1 OFFSET $2
+`
+
+type ListRolesPrivilegeDESCParams struct {
+	Limit        int32
+	Offset       int32
+	Name         pgtype.Text
+	IDMin        pgtype.Int4
+	IDMax        pgtype.Int4
+	PrivilegeMin pgtype.Int4
+	PrivilegeMax pgtype.Int4
+	CreatedMin   pgtype.Timestamptz
+	CreatedMax   pgtype.Timestamptz
+	ModifiedMin  pgtype.Timestamptz
+	ModifiedMax  pgtype.Timestamptz
+}
+
+func (q *Queries) ListRolesPrivilegeDESC(ctx context.Context, arg ListRolesPrivilegeDESCParams) ([]Role, error) {
+	rows, err := q.db.Query(ctx, listRolesPrivilegeDESC,
+		arg.Limit,
+		arg.Offset,
+		arg.Name,
+		arg.IDMin,
+		arg.IDMax,
+		arg.PrivilegeMin,
+		arg.PrivilegeMax,
+		arg.CreatedMin,
+		arg.CreatedMax,
+		arg.ModifiedMin,
+		arg.ModifiedMax,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -1099,19 +1777,27 @@ func (q *Queries) ResetAdminPassword(ctx context.Context, arg ResetAdminPassword
 
 const updateRole = `-- name: UpdateRole :one
 UPDATE role SET
-    name = COALESCE($2, name), modified = NOW(),
-    metadata = COALESCE($3, metadata)
+    name = COALESCE($2, name),
+    privilege = COALESCE($3, privilege),
+    metadata = COALESCE($4, metadata),
+    modified = NOW()
 WHERE id = $1 RETURNING id, name, privilege, created, modified, metadata
 `
 
 type UpdateRoleParams struct {
-	ID       int32
-	Name     pgtype.Text
-	Metadata []byte
+	ID        int32
+	Name      pgtype.Text
+	Privilege pgtype.Int4
+	Metadata  []byte
 }
 
 func (q *Queries) UpdateRole(ctx context.Context, arg UpdateRoleParams) (Role, error) {
-	row := q.db.QueryRow(ctx, updateRole, arg.ID, arg.Name, arg.Metadata)
+	row := q.db.QueryRow(ctx, updateRole,
+		arg.ID,
+		arg.Name,
+		arg.Privilege,
+		arg.Metadata,
+	)
 	var i Role
 	err := row.Scan(
 		&i.ID,

@@ -1,11 +1,17 @@
 info:
-  name: GetRoles
+  name: Update Role
   type: http
-  seq: 3
+  seq: 2
 
 http:
-  method: GET
-  url: http://localhost:8080/api/v1/role
+  method: PATCH
+  url: http://localhost:8080/api/v1/role/{id}
+  body:
+    type: json
+    data: |-
+      {
+        "id": 1
+      }
   auth: inherit
 
 settings:

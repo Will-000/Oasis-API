@@ -79,19 +79,21 @@ func main() {
 				r.Use(middleware.RequirePrivilege(config.PrivilegeUser))
 
 				userHandler.RegisterPrivateRoutes(r)
+				roleHandler.RegisterUserRoutes(r)
 			})
 
 			// Moderator Routes
 			r.Group(func(r chi.Router) {
 				r.Use(middleware.RequirePrivilege(config.PrivilegeModerator))
 
-				roleHandler.RegisterPrivateRoutes(r)
+				roleHandler.RegisterModeratorRoutes(r)
 			})
 
 			// Admin Routes
 			r.Group(func(r chi.Router) {
 				r.Use(middleware.RequirePrivilege(config.PrivilegeAdmin))
 
+				roleHandler.RegisterAdminRoutes(r)
 			})
 		})
 	})

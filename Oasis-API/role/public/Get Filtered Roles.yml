@@ -1,0 +1,56 @@
+info:
+  name: Get Filtered Roles
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: http://localhost:8080/api/v1/role?limit=&offset=&sort=&query=&min_id=&max_id=&min_privilege=&max_privilege=&min_created=&max_created=&min_modified=&max_modified=
+  params:
+    - name: limit
+      value: ""
+      type: query
+    - name: offset
+      value: ""
+      type: query
+    - name: sort
+      value: ""
+      type: query
+    - name: query
+      value: ""
+      type: query
+    - name: min_id
+      value: ""
+      type: query
+    - name: max_id
+      value: ""
+      type: query
+    - name: min_privilege
+      value: ""
+      type: query
+    - name: max_privilege
+      value: ""
+      type: query
+    - name: min_created
+      value: ""
+      type: query
+    - name: max_created
+      value: ""
+      type: query
+    - name: min_modified
+      value: ""
+      type: query
+    - name: max_modified
+      value: ""
+      type: query
+  body:
+    type: json
+    data: ""
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
