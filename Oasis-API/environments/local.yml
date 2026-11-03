@@ -2,3 +2,5 @@ name: local
 variables:
   - name: jwt_token
     value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3OTMxMzA3MzMsImlhdCI6MTc5MzEyODkzMywicHJpdmlsZWdlIjoxMDAsInVzZXJfaWQiOjF9.cW27GdYItiA0tjVpIS8KID20BV5_r5-jLGZEzd2Owfw
+  - name: active_profile_token
+    value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3OTM1NzAzNzQsImlhdCI6MTc5MzU2ODU3NCwicHJpdmlsZWdlIjoxMDAsInByb2ZpbGVfaWQiOjF9.iZf0ff7rWA6MYudE_mAZwFK2xyVeqHFY88Wg7bWQxak

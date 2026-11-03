@@ -1,19 +1,22 @@
--- name: CheckForAdmin :one
-SELECT id, name, password FROM "user" WHERE name = $1;
-
--- name: BootstrapRoles :exec
-INSERT INTO role(name, privilege) VALUES
-('Administrator', 100),
-('Moderator', 50),
-('Standard User', 10)
-ON CONFLICT (name) DO NOTHING;
-
 -- name: BootstrapAdmin :exec
-INSERT INTO "user"(name, password, role_id) SELECT $1, $2, r.id
-FROM role AS r WHERE r.name = 'Administrator'
-ON CONFLICT (name) DO NOTHING;
-
--- name: ResetAdminPassword :exec
-UPDATE "user" SET
-    password = $2
-WHERE id = $1;
+With a AS (
+    INSERT INTO account (email, password)
+    VALUES ($1, $2)
+    ON CONFLICT (email) DO UPDATE
+    SET password = EXCLUDED.password
+    RETURNING id
+),
+r AS (
+    INSERT INTO role(name, privilege) VALUES
+    ('Administrator', 100)
+    ON CONFLICT (name) DO UPDATE
+    SET privilege = EXCLUDED.privilege
+    RETURNING id
+)
+INSERT INTO profile (username, handle, account_id, role_id)
+SELECT $3, $4, a.id, r.id
+FROM a CROSS JOIN r
+ON CONFLICT (handle) DO UPDATE
+SET username = EXCLUDED.username,
+    account_id = EXCLUDED.account_id,
+    role_id = EXCLUDED.role_id;

@@ -17,7 +17,10 @@ config:
 request:
   auth:
     type: bearer
-    token: "{{jwt_token}}"
+    token: "{{active_profile_token}}"
+  variables:
+    - name: active_profile_token
+      value: ""
 bundled: false
 extensions:
   bruno:

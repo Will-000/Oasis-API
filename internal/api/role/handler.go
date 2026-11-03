@@ -49,7 +49,7 @@ func (h *Handler) GetRoleHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Call Service
-	role, err := h.service.GetRole(r.Context(), req.ID)
+	role, err := h.service.Get(r.Context(), req.ID)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -64,7 +64,7 @@ func (h *Handler) GetFilteredRolesHandler(w http.ResponseWriter, r *http.Request
 	// Request Handling
 	query := r.URL.Query()
 
-	var params ListParams
+	var params ListFilteredParams
 	var err error
 
 	params.Limit, err = util.UrlToInt32(query, "limit")
@@ -132,7 +132,7 @@ func (h *Handler) GetFilteredRolesHandler(w http.ResponseWriter, r *http.Request
 
 	// Call Service
 	fmt.Printf("Filtered Roles Params: %+v\n", params)
-	roles, err := h.service.ListFilteredRoles(r.Context(), params)
+	roles, err := h.service.ListFiltered(r.Context(), params)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -151,7 +151,7 @@ func (h *Handler) GetFilteredRolesHandler(w http.ResponseWriter, r *http.Request
 // Moderator Routes
 func (h *Handler) CreateRoleHandler(w http.ResponseWriter, r *http.Request) {
 	// Claim extraction
-	claims, ok := r.Context().Value(middleware.UserContextKey).(jwt.MapClaims)
+	claims, ok := r.Context().Value(middleware.ProfileContextKey).(jwt.MapClaims)
 	if !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -172,11 +172,7 @@ func (h *Handler) CreateRoleHandler(w http.ResponseWriter, r *http.Request) {
 	userPrivilege := int32(userPrivilegeFloat)
 
 	// Request Handling
-	var req struct {
-		Name      string          `json:"name"`
-		Privilege int32           `json:"privilege"`
-		Metadata  json.RawMessage `json:"metadata,omitempty"`
-	}
+	var req CreateParams
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request payload", http.StatusBadRequest)
@@ -190,7 +186,7 @@ func (h *Handler) CreateRoleHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Call Service
-	role, err := h.service.CreateRole(r.Context(), req.Name, req.Privilege, req.Metadata, userPrivilege)
+	role, err := h.service.Create(r.Context(), req, userPrivilege)
 
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -204,7 +200,7 @@ func (h *Handler) CreateRoleHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) UpdateRoleHandler(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value(middleware.UserContextKey).(jwt.MapClaims)
+	claims, ok := r.Context().Value(middleware.ProfileContextKey).(jwt.MapClaims)
 	if !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -218,11 +214,7 @@ func (h *Handler) UpdateRoleHandler(w http.ResponseWriter, r *http.Request) {
 	userPrivilege := int32(userPrivilegeFloat)
 
 	// Request Handling
-	var req struct {
-		ID       int32           `json:"id"`
-		Name     string          `json:"name"`
-		Metadata json.RawMessage `json:"metadata"`
-	}
+	var req UpdateParams
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request payload", http.StatusBadRequest)
@@ -230,7 +222,7 @@ func (h *Handler) UpdateRoleHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Call Service
-	role, err := h.service.UpdateRole(r.Context(), req.ID, req.Name, req.Metadata, userPrivilege)
+	role, err := h.service.Update(r.Context(), req, userPrivilege)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -242,7 +234,7 @@ func (h *Handler) UpdateRoleHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) DeleteRoleHandler(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value(middleware.UserContextKey).(jwt.MapClaims)
+	claims, ok := r.Context().Value(middleware.ProfileContextKey).(jwt.MapClaims)
 	if !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -266,7 +258,7 @@ func (h *Handler) DeleteRoleHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Call Service
-	err := h.service.DeleteRole(r.Context(), req.ID, userPrivilege)
+	err := h.service.Delete(r.Context(), req.ID, userPrivilege)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

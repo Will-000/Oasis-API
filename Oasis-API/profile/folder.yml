@@ -1,0 +1,12 @@
+info:
+  name: profile
+  type: folder
+  seq: 1
+
+request:
+  auth:
+    type: bearer
+    token: "{{active_profile_token}}"
+  variables:
+    - name: active_profile_token
+      value: ""

@@ -1,0 +1,28 @@
+info:
+  name: Update Profile
+  type: http
+  seq: 1
+
+http:
+  method: PATCH
+  url: http://localhost:8080/api/v1/profiles
+  body:
+    type: json
+    data: |-
+      {
+        "id": 2,
+        "username": "Mr. Admin Alt account",
+        "profile_picture": "",
+        "bio": "Hi, I'm a really cool admin's alt account!",
+        "metadata": {
+          "meta": "Lots of metadata!"
+        }
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

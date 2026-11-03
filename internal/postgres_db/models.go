@@ -11,50 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-type Permissions string
-
-const (
-	PermissionsNone  Permissions = "none"
-	PermissionsView  Permissions = "view"
-	PermissionsEdit  Permissions = "edit"
-	PermissionsOwner Permissions = "owner"
-)
-
-func (e *Permissions) Scan(src interface{}) error {
-	switch s := src.(type) {
-	case []byte:
-		*e = Permissions(s)
-	case string:
-		*e = Permissions(s)
-	default:
-		return fmt.Errorf("unsupported scan type for Permissions: %T", src)
-	}
-	return nil
-}
-
-type NullPermissions struct {
-	Permissions Permissions
-	Valid       bool // Valid is true if Permissions is not NULL
-}
-
-// Scan implements the Scanner interface.
-func (ns *NullPermissions) Scan(value interface{}) error {
-	if value == nil {
-		ns.Permissions, ns.Valid = "", false
-		return nil
-	}
-	ns.Valid = true
-	return ns.Permissions.Scan(value)
-}
-
-// Value implements the driver Valuer interface.
-func (ns NullPermissions) Value() (driver.Value, error) {
-	if !ns.Valid {
-		return nil, nil
-	}
-	return string(ns.Permissions), nil
-}
-
 type TaskStatus string
 
 const (
@@ -99,6 +55,27 @@ func (ns NullTaskStatus) Value() (driver.Value, error) {
 	return string(ns.TaskStatus), nil
 }
 
+type Account struct {
+	ID       int32
+	Password pgtype.Text
+	Email    pgtype.Text
+	Phone    pgtype.Text
+	Created  pgtype.Timestamptz
+	Modified pgtype.Timestamptz
+	Deleted  pgtype.Timestamptz
+	Metadata []byte
+}
+
+type AccountBanHistory struct {
+	ID         int32
+	AccountID  int32
+	BannedByID pgtype.Int4
+	BannedAt   pgtype.Timestamptz
+	ExpiresAt  pgtype.Timestamptz
+	UnbannedAt pgtype.Timestamptz
+	Metadata   []byte
+}
+
 type Collection struct {
 	ID          int32
 	Name        string
@@ -121,14 +98,14 @@ type CollectionMedia struct {
 }
 
 type Comment struct {
-	ID       int64
-	MediaID  pgtype.Int4
-	UserID   pgtype.Int4
-	ParentID pgtype.Int4
-	Body     string
-	Created  pgtype.Timestamptz
-	Modified pgtype.Timestamptz
-	Metadata []byte
+	ID        int64
+	MediaID   pgtype.Int4
+	ProfileID pgtype.Int4
+	ParentID  pgtype.Int4
+	Body      string
+	Created   pgtype.Timestamptz
+	Modified  pgtype.Timestamptz
+	Metadata  []byte
 }
 
 type Folder struct {
@@ -179,6 +156,71 @@ type MediaType struct {
 	Metadata []byte
 }
 
+type Profile struct {
+	ID             int32
+	AccountID      int32
+	Username       string
+	Handle         string
+	Created        pgtype.Timestamptz
+	Modified       pgtype.Timestamptz
+	Deleted        pgtype.Timestamptz
+	ProfilePicture pgtype.Text
+	Bio            pgtype.Text
+	RoleID         int32
+	IsPrimary      pgtype.Bool
+	Metadata       []byte
+}
+
+type ProfileCollection struct {
+	ProfileID    int32
+	CollectionID int32
+	Owned        pgtype.Bool
+	Created      pgtype.Timestamptz
+	Modified     pgtype.Timestamptz
+	Viewed       pgtype.Int4
+	Progress     pgtype.Float8
+	Like         pgtype.Bool
+	Dislike      pgtype.Bool
+	Favorite     pgtype.Bool
+	Metadata     []byte
+	Permission   pgtype.Text
+}
+
+type ProfileMedia struct {
+	ProfileID  int32
+	MediaID    int32
+	Owned      pgtype.Bool
+	Created    pgtype.Timestamptz
+	Modified   pgtype.Timestamptz
+	Viewed     pgtype.Int4
+	Progress   pgtype.Float8
+	Like       pgtype.Bool
+	Dislike    pgtype.Bool
+	Favorite   pgtype.Bool
+	Metadata   []byte
+	Permission pgtype.Text
+}
+
+type ProfileProfile struct {
+	SendProfile    int32
+	ReceiveProfile int32
+	Type           string
+	Created        pgtype.Timestamptz
+	Modified       pgtype.Timestamptz
+	Metadata       []byte
+}
+
+type ProfileSession struct {
+	ID        pgtype.UUID
+	AccountID int32
+	HashToken string
+	UserAgent pgtype.Text
+	Created   pgtype.Timestamptz
+	Expires   pgtype.Timestamptz
+	Revoked   pgtype.Timestamptz
+	LastUsed  pgtype.Timestamptz
+}
+
 type Queue struct {
 	ID        int32
 	Status    TaskStatus
@@ -193,85 +235,31 @@ type Queue struct {
 	TaskType  string
 	Priority  int32
 	Source    string
-	UserID    pgtype.Int4
+	ProfileID pgtype.Int4
 }
 
 type Role struct {
 	ID        int32
 	Name      string
-	Privilege pgtype.Int4
+	Privilege int32
 	Created   pgtype.Timestamptz
 	Modified  pgtype.Timestamptz
 	Metadata  []byte
 }
 
 type Tag struct {
-	ID       int32
-	Name     string
-	Created  pgtype.Timestamptz
-	Modified pgtype.Timestamptz
-	Metadata []byte
-	UserID   pgtype.Int4
+	ID        int32
+	Name      string
+	Created   pgtype.Timestamptz
+	Modified  pgtype.Timestamptz
+	Metadata  []byte
+	CreatorID pgtype.Int4
 }
 
 type TagAliases struct {
-	Alias    string
-	TagID    int32
-	Metadata []byte
-	UserID   pgtype.Int4
-	Created  pgtype.Timestamptz
-}
-
-type User struct {
-	ID       int32
-	Name     string
-	Password pgtype.Text
-	Email    pgtype.Text
-	Phone    pgtype.Text
-	Created  pgtype.Timestamptz
-	Modified pgtype.Timestamptz
-	Deleted  pgtype.Timestamptz
-	Profile  pgtype.Text
-	Bio      pgtype.Text
-	RoleID   pgtype.Int4
-	Metadata []byte
-}
-
-type UserCollection struct {
-	UserID       int32
-	CollectionID int32
-	Owned        pgtype.Bool
-	Created      pgtype.Timestamptz
-	Modified     pgtype.Timestamptz
-	Viewed       pgtype.Int4
-	Progress     pgtype.Float8
-	Like         pgtype.Bool
-	Dislike      pgtype.Bool
-	Favorite     pgtype.Bool
-	Metadata     []byte
-	Permission   NullPermissions
-}
-
-type UserMedia struct {
-	UserID     int32
-	MediaID    int32
-	Owned      pgtype.Bool
-	Created    pgtype.Timestamptz
-	Modified   pgtype.Timestamptz
-	Viewed     pgtype.Int4
-	Progress   pgtype.Float8
-	Like       pgtype.Bool
-	Dislike    pgtype.Bool
-	Favorite   pgtype.Bool
-	Metadata   []byte
-	Permission NullPermissions
-}
-
-type UserUser struct {
-	UserAID  int32
-	UserBID  int32
-	Type     string
-	Created  pgtype.Timestamptz
-	Modified pgtype.Timestamptz
-	Metadata []byte
+	Alias     string
+	TagID     int32
+	Metadata  []byte
+	CreatorID pgtype.Int4
+	Created   pgtype.Timestamptz
 }

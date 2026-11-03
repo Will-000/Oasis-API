@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"Oasis-Go/internal/api/auth"
 	"context"
 	"fmt"
 	"net/http"
@@ -11,7 +12,7 @@ import (
 
 type contextKey string
 
-const UserContextKey contextKey = "userClaims"
+const ProfileContextKey contextKey = "profileContext"
 
 func AuthMiddleware(jwtSecret []byte) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
@@ -24,14 +25,14 @@ func AuthMiddleware(jwtSecret []byte) func(http.Handler) http.Handler {
 
 			parts := strings.Split(authHeader, " ")
 			if len(parts) != 2 || strings.ToLower(parts[0]) != "bearer" {
-				http.Error(w, fmt.Sprintf("Invalid authorization header format: %v", authHeader), http.StatusUnauthorized)
+				http.Error(w, "Invalid authorization header format", http.StatusUnauthorized)
 				return
 			}
 
 			tokenString := parts[1]
 			token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
 				if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-					return nil, jwt.ErrSignatureInvalid
+					return nil, fmt.Errorf("Unexpected signing method: %v", token.Header["alg"])
 				}
 				return jwtSecret, nil
 			})
@@ -47,7 +48,19 @@ func AuthMiddleware(jwtSecret []byte) func(http.Handler) http.Handler {
 				return
 			}
 
-			ctx := context.WithValue(r.Context(), UserContextKey, claims)
+			profileIDFloat, ok1 := claims["profile_id"].(float64)
+			privilegeFloat, ok2 := claims["privilege"].(float64)
+			if !ok1 || !ok2 {
+				http.Error(w, "Malformed token claims", http.StatusUnauthorized)
+				return
+			}
+
+			pCtx := auth.ProfileClaims{
+				ProfileID: int32(profileIDFloat),
+				Privilege: int32(privilegeFloat),
+			}
+
+			ctx := context.WithValue(r.Context(), ProfileContextKey, pCtx)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
@@ -56,19 +69,13 @@ func AuthMiddleware(jwtSecret []byte) func(http.Handler) http.Handler {
 func RequirePrivilege(minPrivilege int32) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			claims, ok := r.Context().Value(UserContextKey).(jwt.MapClaims)
+			pCtx, ok := r.Context().Value(ProfileContextKey).(auth.ProfileClaims)
 			if !ok {
 				http.Error(w, "Unauthorized", http.StatusUnauthorized)
 				return
 			}
 
-			privFloat, ok := claims["privilege"].(float64)
-			if !ok {
-				http.Error(w, "Invalid token", http.StatusUnauthorized)
-				return
-			}
-
-			if int32(privFloat) < minPrivilege {
+			if pCtx.Privilege < minPrivilege {
 				http.Error(w, "Insufficient privilege", http.StatusForbidden)
 				return
 			}

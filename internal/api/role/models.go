@@ -19,7 +19,7 @@ func ToPublicRole(dbm *postgres_db.Role) PublicRole {
 	return PublicRole{
 		ID:        dbm.ID,
 		Name:      dbm.Name,
-		Privilege: dbm.Privilege.Int32,
+		Privilege: dbm.Privilege,
 		Created:   dbm.Created.Time,
 		Modified:  dbm.Modified.Time,
 		Metadata:  dbm.Metadata,

@@ -1,0 +1,22 @@
+info:
+  name: Refresh Profile Token
+  type: http
+  seq: 2
+
+http:
+  method: PATCH
+  url: http://localhost:8080/api/v1/auth
+  body:
+    type: json
+    data: |-
+      {
+        "active_profile_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3OTM1Njg2NTEsImlhdCI6MTc5MzU2Njg1MSwicHJpdmlsZWdlIjoxMCwicHJvZmlsZV9pZCI6Mn0.ohWdJ0Zt-c1Z8pbCZmtIQn_taLwpcf80oRuLvuj5-NQ"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

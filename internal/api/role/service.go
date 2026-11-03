@@ -5,7 +5,6 @@ import (
 	"Oasis-Go/internal/util"
 	"context"
 	"errors"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -18,26 +17,10 @@ func NewService(q *postgres_db.Queries) *Service {
 	return &Service{queries: q}
 }
 
-// Request Data
-type ListParams struct {
-	Limit        *int32     `json:"limit"`
-	Offset       *int32     `json:"offset"`
-	Sort         *string    `json:"sort"`
-	Query        *string    `json:"query"`
-	MinID        *int32     `json:"min_id"`
-	MaxID        *int32     `json:"max_id"`
-	MinPrivilege *int32     `json:"min_privilege"`
-	MaxPrivilege *int32     `json:"max_privilege"`
-	MinCreated   *time.Time `json:"min_created"`
-	MaxCreated   *time.Time `json:"max_created"`
-	MinModified  *time.Time `json:"min_modified"`
-	MaxModified  *time.Time `json:"max_modified"`
-}
-
 // Role Services
 
 // Public Routes
-func (s *Service) GetRole(ctx context.Context, id int32) (*PublicRole, error) {
+func (s *Service) Get(ctx context.Context, id int32) (*PublicRole, error) {
 	rst, err := s.queries.GetRole(ctx, id)
 	if err != nil {
 		return nil, err
@@ -48,7 +31,7 @@ func (s *Service) GetRole(ctx context.Context, id int32) (*PublicRole, error) {
 	return &user, nil
 }
 
-func (s *Service) ListFilteredRoles(ctx context.Context, params ListParams) (*[]PublicRole, error) {
+func (s *Service) ListFiltered(ctx context.Context, params ListFilteredParams) (*[]PublicRole, error) {
 	limit := int32(20)
 	if params.Limit != nil && *params.Limit > 0 {
 		limit = *params.Limit
@@ -143,17 +126,21 @@ func (s *Service) ListFilteredRoles(ctx context.Context, params ListParams) (*[]
 // User Routes
 
 // Moderator Routes
-func (s *Service) CreateRole(ctx context.Context, name string, privilege int32, metadata []byte, user_privilege int32) (*PublicRole, error) {
-	if privilege > user_privilege {
+func (s *Service) Create(ctx context.Context, params CreateParams, requestPrivilege int32) (*PublicRole, error) {
+	if params.Privilege == nil {
+		*params.Privilege = 0
+	}
+
+	if *params.Privilege > requestPrivilege {
 		return nil, errors.New("Unauthorized")
 	}
 
 	var rst postgres_db.Role
 	var err error
-	if metadata != nil {
-		rst, err = s.queries.CreateRole(ctx, postgres_db.CreateRoleParams{Name: name, Metadata: metadata})
+	if params.Metadata != nil {
+		rst, err = s.queries.CreateRole(ctx, postgres_db.CreateRoleParams{Name: params.Name, Metadata: params.Metadata})
 	} else {
-		rst, err = s.queries.CreateRoleBasic(ctx, name)
+		rst, err = s.queries.CreateRoleBasic(ctx, params.Name)
 	}
 
 	if err != nil {
@@ -165,13 +152,13 @@ func (s *Service) CreateRole(ctx context.Context, name string, privilege int32, 
 	return &user, nil
 }
 
-func (s *Service) UpdateRole(ctx context.Context, id int32, name string, metadata []byte, user_privilege int32) (*PublicRole, error) {
-	rst, err := s.queries.GetRole(ctx, id)
-	if rst.Privilege.Int32 > user_privilege {
+func (s *Service) Update(ctx context.Context, params UpdateParams, requestPrivilege int32) (*PublicRole, error) {
+	role, err := s.queries.GetRole(ctx, params.ID)
+	if role.Privilege > requestPrivilege {
 		return nil, errors.New("Unauthorized")
 	}
 
-	rst, err = s.queries.UpdateRole(ctx, postgres_db.UpdateRoleParams{Name: util.ToPgText(&name), Metadata: metadata})
+	rst, err := s.queries.UpdateRole(ctx, postgres_db.UpdateRoleParams{Name: util.ToPgText(params.Name), Metadata: params.Metadata})
 	if err != nil {
 		return nil, err
 	}
@@ -181,9 +168,29 @@ func (s *Service) UpdateRole(ctx context.Context, id int32, name string, metadat
 	return &user, nil
 }
 
-func (s *Service) DeleteRole(ctx context.Context, id int32, user_privilege int32) error {
+func (s *Service) UpdatePrivilege(ctx context.Context, params UpdatePrivilegeParams, requestPrivilege int32) (*PublicRole, error) {
+	role, err := s.queries.GetRole(ctx, params.ID)
+	if role.Privilege > requestPrivilege {
+		return nil, errors.New("Unauthorized")
+	}
+
+	rst, err := s.queries.UpdateRolePrivilege(ctx, postgres_db.UpdateRolePrivilegeParams{
+		ID:        params.ID,
+		Privilege: util.ToPgInt4(params.Privilege),
+	})
+
+	if err != nil {
+		return nil, err
+	}
+
+	user := ToPublicRole(&rst)
+
+	return &user, nil
+}
+
+func (s *Service) Delete(ctx context.Context, id int32, user_privilege int32) error {
 	rst, err := s.queries.GetRole(ctx, id)
-	if rst.Privilege.Int32 > user_privilege {
+	if rst.Privilege > user_privilege {
 		return errors.New("Unauthorized")
 	}
 

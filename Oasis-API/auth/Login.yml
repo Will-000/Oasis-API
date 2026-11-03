@@ -5,13 +5,14 @@ info:
 
 http:
   method: POST
-  url: http://localhost:8080/api/v1/login
+  url: http://localhost:8080/api/v1/auth
   body:
     type: json
     data: |-
       {
-        "name": "Admin",
-        "password": "$2a$10$8h2UmZChZJ47yXvfmvu5euQpyrhFNvNnLLJfxy/.KD1gSjr5h9rr6."  
+        "email": "admin@oasis.com",
+        "password": "$2a$10$QSpjTPoTDxx53enKhWR2k.jq3A291S9cp6j3pXchHuIGAeZNGRGCi",
+        "profile_id": 2
       }
   auth: inherit
 
@@ -20,8 +21,8 @@ runtime:
     - type: after-response
       code: |-
         const resData = res.getBody();
-        if (resData && resData.token) {
-            bru.setEnvVar("jwt_token", resData.token);
+        if (resData && resData.active_profile_token) {
+          bru.setVar("active_profile_token", resData.active_profile_token);
         }
 
 settings:

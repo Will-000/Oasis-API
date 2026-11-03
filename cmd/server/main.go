@@ -1,12 +1,11 @@
 package main
 
 import (
-	"Oasis-Go/internal/api/login"
-	"Oasis-Go/internal/api/role"
-	"Oasis-Go/internal/api/user"
+	"Oasis-Go/internal/api"
+	"Oasis-Go/internal/api/auth"
+	"Oasis-Go/internal/api/profile"
 	"Oasis-Go/internal/bootstraps"
 	"Oasis-Go/internal/config"
-	"Oasis-Go/internal/middleware"
 	"Oasis-Go/internal/postgres_db"
 	"context"
 	"fmt"
@@ -14,7 +13,6 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/lib/pq"
 )
@@ -51,52 +49,26 @@ func main() {
 	}
 
 	// Router
-	r := chi.NewRouter()
+	secretKey := os.Getenv("JWT_SECRET")
+	if secretKey == "" {
+		log.Fatal("JWT_Secret must have a value!")
+	}
+	jwtSecret := []byte(secretKey)
 
-	userService := user.NewService(queries)
-	userHandler := user.NewHandler(userService)
+	jwtManager := auth.NewJWTManager(jwtSecret, config.ProfileTokenDuration)
 
-	roleService := role.NewService(queries)
-	roleHandler := role.NewHandler(roleService)
+	authService := auth.NewService(queries, jwtManager)
+	authHandler := auth.NewHandler(authService, jwtSecret)
 
-	jwtSecret := os.Getenv("JWT_SECRET")
+	profileService := profile.NewService(queries)
+	profileHandler := profile.NewHandler(profileService, jwtSecret)
 
-	loginService := login.NewService(queries, jwtSecret)
-	loginHandler := login.NewHandler(loginService)
+	handlers := api.RouterParams{
+		Auth:    *authHandler,
+		Profile: *profileHandler,
+	}
 
-	r.Route("/api/v1", func(r chi.Router) {
-		// Public Routes
-		loginHandler.RegisterRoutes(r)
-		userHandler.RegisterPublicRoutes(r)
-		roleHandler.RegisterPublicRoutes(r)
-
-		// Logged in Routes
-		r.Group(func(r chi.Router) {
-			r.Use(middleware.AuthMiddleware([]byte(jwtSecret)))
-
-			// User Routes
-			r.Group(func(r chi.Router) {
-				r.Use(middleware.RequirePrivilege(config.PrivilegeUser))
-
-				userHandler.RegisterPrivateRoutes(r)
-				roleHandler.RegisterUserRoutes(r)
-			})
-
-			// Moderator Routes
-			r.Group(func(r chi.Router) {
-				r.Use(middleware.RequirePrivilege(config.PrivilegeModerator))
-
-				roleHandler.RegisterModeratorRoutes(r)
-			})
-
-			// Admin Routes
-			r.Group(func(r chi.Router) {
-				r.Use(middleware.RequirePrivilege(config.PrivilegeAdmin))
-
-				roleHandler.RegisterAdminRoutes(r)
-			})
-		})
-	})
+	r := api.Router(secretKey, handlers)
 
 	fmt.Println("API service running on port 8080.")
 

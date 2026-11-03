@@ -12,14 +12,16 @@ VALUES ($1, COALESCE(sqlc.narg('metadata'), '{}'::jsonb)) RETURNING *;
 -- name: GetRole :one
 SELECT * FROM role WHERE id = $1 LIMIT 1;
 
--- name: ListAllRoles :many
-SELECT * FROM role ORDER BY id ASC LIMIT $1 OFFSET $2;
-
 -- name: UpdateRole :one
 UPDATE role SET
     name = COALESCE(sqlc.narg('name'), name),
-    privilege = COALESCE(sqlc.narg('privilege'), privilege),
     metadata = COALESCE(sqlc.narg('metadata'), metadata),
+    modified = NOW()
+WHERE id = $1 RETURNING *;
+
+-- name: UpdateRolePrivilege :one
+UPDATE role SET
+    privilege = COALESCE(sqlc.narg('privilege'), privilege),
     modified = NOW()
 WHERE id = $1 RETURNING *;
 
