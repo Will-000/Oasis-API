@@ -1,34 +1,29 @@
 package bootstraps
 
 import (
+	"Oasis-Go/config"
 	"Oasis-Go/internal/postgres_db"
 	"Oasis-Go/internal/util"
 	"context"
 	"errors"
 	"log"
-	"os"
 )
 
-func BootstrapAdmin(ctx context.Context, queries *postgres_db.Queries) error {
-	email := os.Getenv("ADMIN_EMAIL")
-	rawPassword := os.Getenv("ADMIN_PASSWORD")
-	username := os.Getenv("ADMIN_USERNAME")
-	handle := os.Getenv("ADMIN_HANDLE")
-
-	if email == "" || rawPassword == "" || username == "" || handle == "" {
+func BootstrapAdmin(ctx context.Context, queries *postgres_db.Queries, cfg config.Bootstraps) error {
+	if cfg.AdminEmain == "" || cfg.AdminPassword == "" || cfg.AdminUsername == "" || cfg.AdminHandle == "" {
 		return errors.New("ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_USERNAME, and ADMIN_HANDLE must all be set for initial bootstrap!")
 	}
 
-	hashedPassword, err := util.GeneratePassword(rawPassword)
+	hashedPassword, err := util.GeneratePassword(cfg.AdminPassword)
 	if err != nil {
 		return err
 	}
 
 	err = queries.BootstrapAdmin(ctx, postgres_db.BootstrapAdminParams{
-		Email:    util.ToPgText(&email),
+		Email:    util.ToPgText(&cfg.AdminEmain),
 		Password: util.ToPgText(&hashedPassword),
-		Username: username,
-		Handle:   handle,
+		Username: cfg.AdminUsername,
+		Handle:   cfg.AdminHandle,
 	})
 	if err != nil {
 		return err

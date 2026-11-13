@@ -1,6 +1,7 @@
 package relationships
 
 import (
+	"Oasis-Go/config"
 	"Oasis-Go/internal/api/auth"
 	"Oasis-Go/internal/postgres_db"
 	"context"
@@ -9,10 +10,11 @@ import (
 
 type Service struct {
 	queries *postgres_db.Queries
+	cm      *config.ConfigManager
 }
 
-func NewService(q *postgres_db.Queries) *Service {
-	return &Service{queries: q}
+func NewService(q *postgres_db.Queries, cm *config.ConfigManager) *Service {
+	return &Service{queries: q, cm: cm}
 }
 
 // User to User Services

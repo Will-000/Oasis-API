@@ -1,7 +1,6 @@
 package collections
 
 import (
-	"Oasis-Go/internal/config"
 	"Oasis-Go/internal/middleware"
 	"encoding/json"
 	"net/http"
@@ -33,7 +32,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	// User Routes
 	r.Group(func(r chi.Router) {
 		r.Use(middleware.AuthMiddleware(h.jwtSecret))
-		r.Use(middleware.RequirePrivilege(config.PrivilegeUser))
+		r.Use(middleware.RequirePrivilege(h.service.cm.GetPrivileges().UserPrivilege))
 
 		r.Post("/", h.CreateState)
 		r.Get("/", h.GetState)
@@ -45,14 +44,14 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	// Moderator Routes
 	r.Group(func(r chi.Router) {
 		r.Use(middleware.AuthMiddleware(h.jwtSecret))
-		r.Use(middleware.RequirePrivilege(config.PrivilegeModerator))
+		r.Use(middleware.RequirePrivilege(h.service.cm.GetPrivileges().ModeratorPrivilege))
 
 	})
 
 	// Admin Routes
 	r.Group(func(r chi.Router) {
 		r.Use(middleware.AuthMiddleware(h.jwtSecret))
-		r.Use(middleware.RequirePrivilege(config.PrivilegeAdmin))
+		r.Use(middleware.RequirePrivilege(h.service.cm.GetPrivileges().AdminPrivilege))
 
 	})
 

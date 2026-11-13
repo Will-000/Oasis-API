@@ -1,8 +1,8 @@
 package collections
 
 import (
+	"Oasis-Go/config"
 	"Oasis-Go/internal/api/auth"
-	"Oasis-Go/internal/config"
 	"Oasis-Go/internal/postgres_db"
 	"context"
 	"errors"
@@ -10,10 +10,11 @@ import (
 
 type Service struct {
 	queries *postgres_db.Queries
+	cm      *config.ConfigManager
 }
 
-func NewService(q *postgres_db.Queries) *Service {
-	return &Service{queries: q}
+func NewService(q *postgres_db.Queries, cm *config.ConfigManager) *Service {
+	return &Service{queries: q, cm: cm}
 }
 
 // User to Collection Service
@@ -57,7 +58,7 @@ func (s *Service) Get(ctx context.Context, params CollectionStateParameters, cla
 		return nil, err
 	}
 
-	if !rst.Public && (rst.ProfileID != claims.ProfileID || rst.Permission > config.PermissionView) {
+	if !rst.Public && (rst.ProfileID != claims.ProfileID || rst.Permission > s.cm.GetPemissions().ViewPermission) {
 		return nil, errors.New("Unauthorized")
 	}
 

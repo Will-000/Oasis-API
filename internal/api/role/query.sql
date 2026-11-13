@@ -2,12 +2,19 @@
 
 
 -- name: CreateRoleBasic :one
-INSERT INTO role (name)
-VALUES ($1) RETURNING *;
+INSERT INTO role (name, privilege)
+VALUES ($1, COALESCE(sqlc.narg('privilege'), 0)) RETURNING *;
 
 -- name: CreateRole :one
-INSERT INTO role (name, metadata)
-VALUES ($1, COALESCE(sqlc.narg('metadata'), '{}'::jsonb)) RETURNING *;
+INSERT INTO role (
+    name,
+    privilege,
+    metadata
+) VALUES (
+    $1,
+    COALESCE(sqlc.narg('privilege'), 0),
+    COALESCE(sqlc.narg('metadata'), '{}'::jsonb)
+) RETURNING *;
 
 -- name: GetRole :one
 SELECT * FROM role WHERE id = $1 LIMIT 1;

@@ -1,0 +1,35 @@
+{
+  "Bootstraps": {
+    "Admin_Email": "admin@oasis.com",
+    "Admin_Password": "password123",
+    "Admin_Username": "Admin",
+    "Admin_Handle": "Admin",
+    "JWT_Secret": "my_secret_secret"
+  },
+
+  "Privileges": {
+    "User": 10,
+    "Moderator": 50,
+    "Admin": 100
+  },
+
+  "Permissions": {
+    "View": 50,
+    "Edit": 100
+  },
+
+  "Tokens": {
+    "Refresh_Token": "720H",
+    "Profile_Token": "1H30M"
+  },
+
+  "Paginated_Defaults": {
+    "Role": {
+      "Limit": 20,
+      "Max_Limit": 100,
+      "Offset": 0,
+      "Field": "id",
+      "Direction": "ASC"
+    }
+  }
+}

@@ -4,7 +4,6 @@ import (
 	"Oasis-Go/internal/api/profile/collections"
 	"Oasis-Go/internal/api/profile/media"
 	"Oasis-Go/internal/api/profile/relationships"
-	"Oasis-Go/internal/config"
 	"Oasis-Go/internal/middleware"
 	"encoding/json"
 	"log"
@@ -27,13 +26,13 @@ func NewHandler(s *Service, jwtSecret []byte) *Handler {
 
 func (h *Handler) RegisterRoutes(r chi.Router) {
 	// Inherits
-	collectionServices := collections.NewService(h.service.queries)
+	collectionServices := collections.NewService(h.service.queries, h.service.cm)
 	collectionHandler := collections.NewHandler(collectionServices, h.jwtSecret)
 
-	mediaServices := media.NewService(h.service.queries)
+	mediaServices := media.NewService(h.service.queries, h.service.cm)
 	mediaHandler := media.NewHandler(mediaServices, h.jwtSecret)
 
-	relationshipServices := relationships.NewService(h.service.queries)
+	relationshipServices := relationships.NewService(h.service.queries, h.service.cm)
 	relationshipHandler := relationships.NewHandler(relationshipServices, h.jwtSecret)
 
 	r.Route("/collection", collectionHandler.RegisterRoutes)
@@ -52,7 +51,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	// User Routes
 	r.Group(func(r chi.Router) {
 		r.Use(middleware.AuthMiddleware(h.jwtSecret))
-		r.Use(middleware.RequirePrivilege(config.PrivilegeUser))
+		r.Use(middleware.RequirePrivilege(h.service.cm.GetPrivileges().UserPrivilege))
 
 		r.Patch("/", h.UpdateProfile)
 		r.Patch("/handle", h.UpdateProfileHandle)
@@ -64,14 +63,14 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	// Moderator Routes
 	r.Group(func(r chi.Router) {
 		r.Use(middleware.AuthMiddleware(h.jwtSecret))
-		r.Use(middleware.RequirePrivilege(config.PrivilegeModerator))
+		r.Use(middleware.RequirePrivilege(h.service.cm.GetPrivileges().ModeratorPrivilege))
 
 	})
 
 	// Admin Routes
 	r.Group(func(r chi.Router) {
 		r.Use(middleware.AuthMiddleware(h.jwtSecret))
-		r.Use(middleware.RequirePrivilege(config.PrivilegeAdmin))
+		r.Use(middleware.RequirePrivilege(h.service.cm.GetPrivileges().AdminPrivilege))
 
 		r.Patch("/role", h.UpdateProfileRole)
 	})

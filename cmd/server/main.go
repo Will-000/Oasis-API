@@ -1,17 +1,17 @@
 package main
 
 import (
+	"Oasis-Go/config"
 	"Oasis-Go/internal/api"
 	"Oasis-Go/internal/api/auth"
 	"Oasis-Go/internal/api/profile"
+	"Oasis-Go/internal/api/role"
 	"Oasis-Go/internal/bootstraps"
-	"Oasis-Go/internal/config"
 	"Oasis-Go/internal/postgres_db"
 	"context"
 	"fmt"
 	"log"
 	"net/http"
-	"os"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/lib/pq"
@@ -42,33 +42,42 @@ func main() {
 	// SQLC Queries
 	queries := postgres_db.New(db)
 
+	// Config
+	configManager, err := config.NewConfigManager("././config.json")
+	if err != nil {
+		log.Fatalf("Config Error: %v", err)
+	}
+
 	// Bootstrapping
-	err = bootstraps.BootstrapAdmin(ctx, queries)
+	bootstrapCfg := configManager.GetBootstraps()
+	err = bootstraps.BootstrapAdmin(ctx, queries, bootstrapCfg)
 	if err != nil {
 		log.Fatalf("Failed to bootstrap admin: %v", err)
 	}
 
 	// Router
-	secretKey := os.Getenv("JWT_SECRET")
-	if secretKey == "" {
-		log.Fatal("JWT_Secret must have a value!")
+	if bootstrapCfg.JWTSecret == "" {
+		log.Fatal("JWT_Secret must have a value.")
 	}
-	jwtSecret := []byte(secretKey)
+	jwtSecret := []byte(bootstrapCfg.JWTSecret)
+	jwtManager := auth.NewJWTManager(jwtSecret, configManager.GetTokens().ProfileToken.Duration)
 
-	jwtManager := auth.NewJWTManager(jwtSecret, config.ProfileTokenDuration)
-
-	authService := auth.NewService(queries, jwtManager)
+	authService := auth.NewService(queries, jwtManager, configManager)
 	authHandler := auth.NewHandler(authService, jwtSecret)
 
-	profileService := profile.NewService(queries)
+	profileService := profile.NewService(queries, configManager)
 	profileHandler := profile.NewHandler(profileService, jwtSecret)
+
+	roleService := role.NewService(queries, configManager)
+	roleHandler := role.NewHandler(roleService, jwtSecret)
 
 	handlers := api.RouterParams{
 		Auth:    *authHandler,
 		Profile: *profileHandler,
+		Role:    *roleHandler,
 	}
 
-	r := api.Router(secretKey, handlers)
+	r := api.Router(handlers)
 
 	fmt.Println("API service running on port 8080.")
 

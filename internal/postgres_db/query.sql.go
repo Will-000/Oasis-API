@@ -230,17 +230,25 @@ func (q *Queries) CreateRelation(ctx context.Context, arg CreateRelationParams) 
 }
 
 const createRole = `-- name: CreateRole :one
-INSERT INTO role (name, metadata)
-VALUES ($1, COALESCE($2, '{}'::jsonb)) RETURNING id, name, privilege, created, modified, metadata
+INSERT INTO role (
+    name,
+    privilege,
+    metadata
+) VALUES (
+    $1,
+    COALESCE($2, 0),
+    COALESCE($3, '{}'::jsonb)
+) RETURNING id, name, privilege, created, modified, metadata
 `
 
 type CreateRoleParams struct {
-	Name     string
-	Metadata interface{}
+	Name      string
+	Privilege interface{}
+	Metadata  interface{}
 }
 
 func (q *Queries) CreateRole(ctx context.Context, arg CreateRoleParams) (Role, error) {
-	row := q.db.QueryRow(ctx, createRole, arg.Name, arg.Metadata)
+	row := q.db.QueryRow(ctx, createRole, arg.Name, arg.Privilege, arg.Metadata)
 	var i Role
 	err := row.Scan(
 		&i.ID,
@@ -256,13 +264,18 @@ func (q *Queries) CreateRole(ctx context.Context, arg CreateRoleParams) (Role, e
 const createRoleBasic = `-- name: CreateRoleBasic :one
 
 
-INSERT INTO role (name)
-VALUES ($1) RETURNING id, name, privilege, created, modified, metadata
+INSERT INTO role (name, privilege)
+VALUES ($1, COALESCE($2, 0)) RETURNING id, name, privilege, created, modified, metadata
 `
 
+type CreateRoleBasicParams struct {
+	Name      string
+	Privilege interface{}
+}
+
 // Role Methods
-func (q *Queries) CreateRoleBasic(ctx context.Context, name string) (Role, error) {
-	row := q.db.QueryRow(ctx, createRoleBasic, name)
+func (q *Queries) CreateRoleBasic(ctx context.Context, arg CreateRoleBasicParams) (Role, error) {
+	row := q.db.QueryRow(ctx, createRoleBasic, arg.Name, arg.Privilege)
 	var i Role
 	err := row.Scan(
 		&i.ID,

@@ -1,7 +1,7 @@
 package auth
 
 import (
-	"Oasis-Go/internal/config"
+	"Oasis-Go/config"
 	"Oasis-Go/internal/postgres_db"
 	"Oasis-Go/internal/util"
 	"context"
@@ -16,10 +16,15 @@ import (
 type Service struct {
 	queries    *postgres_db.Queries
 	jwtManager *JWTManager
+	cm         *config.ConfigManager
 }
 
-func NewService(q *postgres_db.Queries, jwtSecret *JWTManager) *Service {
-	return &Service{queries: q, jwtManager: jwtSecret}
+func NewService(q *postgres_db.Queries, jwtSecret *JWTManager, cm *config.ConfigManager) *Service {
+	return &Service{
+		queries:    q,
+		jwtManager: jwtSecret,
+		cm:         cm,
+	}
 }
 
 func (s *Service) GenerateToken() (rawToken string, hashToken string, err error) {
@@ -82,7 +87,7 @@ func (s *Service) Login(ctx context.Context, req LoginRequest, existingRawToken 
 		return nil, err
 	}
 
-	expires := time.Now().Add(config.RefreshTokenDuration)
+	expires := time.Now().Add(s.cm.GetTokens().RefreshToken.Duration)
 
 	sessionUpdated := false
 	if existingRawToken != "" {

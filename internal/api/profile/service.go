@@ -1,8 +1,8 @@
 package profile
 
 import (
+	"Oasis-Go/config"
 	"Oasis-Go/internal/api/auth"
-	"Oasis-Go/internal/config"
 	"Oasis-Go/internal/postgres_db"
 	"context"
 	"errors"
@@ -10,10 +10,11 @@ import (
 
 type Service struct {
 	queries *postgres_db.Queries
+	cm      *config.ConfigManager
 }
 
-func NewService(q *postgres_db.Queries) *Service {
-	return &Service{queries: q}
+func NewService(q *postgres_db.Queries, cm *config.ConfigManager) *Service {
+	return &Service{queries: q, cm: cm}
 }
 
 // Public
@@ -86,7 +87,7 @@ func (s *Service) Deactivate(ctx context.Context, params ProfileParameters, clai
 		return errors.New("Missing id")
 	}
 
-	if params.ID.Int32 != claims.ProfileID || claims.Privilege >= config.PrivilegeModerator {
+	if params.ID.Int32 != claims.ProfileID || claims.Privilege >= s.cm.GetPrivileges().ModeratorPrivilege {
 		return errors.New("Unauthorized")
 	}
 
@@ -103,7 +104,7 @@ func (s *Service) Delete(ctx context.Context, params ProfileParameters, claims a
 		return errors.New("Missing id")
 	}
 
-	if params.ID.Int32 != claims.ProfileID || claims.Privilege >= config.PrivilegeModerator {
+	if params.ID.Int32 != claims.ProfileID || claims.Privilege >= s.cm.GetPrivileges().ModeratorPrivilege {
 		return errors.New("Unauthorized")
 	}
 
@@ -150,7 +151,7 @@ func (s *Service) UpdateRole(ctx context.Context, params ProfileParameters, clai
 		return nil, err
 	}
 
-	if role.Privilege > claims.Privilege && claims.Privilege < config.PrivilegeAdmin {
+	if role.Privilege > claims.Privilege && claims.Privilege < s.cm.GetPrivileges().AdminPrivilege {
 		return nil, errors.New("Unauthorized")
 	}
 

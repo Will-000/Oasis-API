@@ -1,8 +1,9 @@
 package role
 
 import (
+	"Oasis-Go/config"
+	"Oasis-Go/internal/api/auth"
 	"Oasis-Go/internal/postgres_db"
-	"Oasis-Go/internal/util"
 	"context"
 	"errors"
 
@@ -11,40 +12,31 @@ import (
 
 type Service struct {
 	queries *postgres_db.Queries
+	cm      *config.ConfigManager
 }
 
-func NewService(q *postgres_db.Queries) *Service {
-	return &Service{queries: q}
+func NewService(q *postgres_db.Queries, cm *config.ConfigManager) *Service {
+	return &Service{queries: q, cm: cm}
 }
 
 // Role Services
 
 // Public Routes
-func (s *Service) Get(ctx context.Context, id int32) (*PublicRole, error) {
-	rst, err := s.queries.GetRole(ctx, id)
+func (s *Service) Get(ctx context.Context, params RoleParameters) (*Role, error) {
+	if !(params.ID.Valid) {
+		return nil, errors.New("Missing id")
+	}
+
+	rst, err := s.queries.GetRole(ctx, params.ID.Int32)
 	if err != nil {
 		return nil, err
 	}
 
-	user := ToPublicRole(&rst)
-
-	return &user, nil
+	role := ToRole(&rst)
+	return &role, nil
 }
 
-func (s *Service) ListFiltered(ctx context.Context, params ListFilteredParams) (*[]PublicRole, error) {
-	limit := int32(20)
-	if params.Limit != nil && *params.Limit > 0 {
-		limit = *params.Limit
-		if limit > 100 {
-			limit = 100
-		}
-	}
-
-	offset := int32(0)
-	if params.Offset != nil && *params.Offset >= 0 {
-		offset = *params.Offset
-	}
-
+func (s *Service) ListFiltered(ctx context.Context, params RoleQueryParameters) (*[]Role, error) {
 	filterParams := struct {
 		Limit        int32
 		Offset       int32
@@ -58,143 +50,180 @@ func (s *Service) ListFiltered(ctx context.Context, params ListFilteredParams) (
 		ModifiedMin  pgtype.Timestamptz
 		ModifiedMax  pgtype.Timestamptz
 	}{
-		Limit:        limit,
-		Offset:       offset,
-		Name:         util.ToPgText(params.Query),
-		IDMin:        util.ToPgInt4(params.MinID),
-		IDMax:        util.ToPgInt4(params.MaxID),
-		PrivilegeMin: util.ToPgInt4(params.MinPrivilege),
-		PrivilegeMax: util.ToPgInt4(params.MaxPrivilege),
-		CreatedMin:   util.ToPgTimestamptz(params.MinCreated),
-		CreatedMax:   util.ToPgTimestamptz(params.MaxCreated),
-		ModifiedMin:  util.ToPgTimestamptz(params.MinModified),
-		ModifiedMax:  util.ToPgTimestamptz(params.MaxModified),
+		Limit:        params.Limit,
+		Offset:       params.Offset,
+		Name:         params.Query,
+		IDMin:        params.MinID,
+		IDMax:        params.MaxID,
+		PrivilegeMin: params.MinPrivilege,
+		PrivilegeMax: params.MaxPrivilege,
+		CreatedMin:   params.MinCreated,
+		CreatedMax:   params.MaxCreated,
+		ModifiedMin:  params.MinCreated,
+		ModifiedMax:  params.MaxModified,
 	}
 
 	var rsts []postgres_db.Role
 	var err error
 
-	sort := util.SortString(params.Sort)
+	type Sort struct {
+		Field     string
+		Direction string
+	}
+
+	sort := Sort{
+		Field:     params.SortField,
+		Direction: params.SortDirection,
+	}
 
 	switch sort {
-	case util.SortTuple{Field: "id", Direction: "asc"}:
+	case Sort{Field: "id", Direction: "asc"}:
 		rsts, err = s.queries.ListRolesIDASC(ctx, postgres_db.ListRolesIDASCParams(filterParams))
 
-	case util.SortTuple{Field: "id", Direction: "desc"}:
+	case Sort{Field: "id", Direction: "desc"}:
 		rsts, err = s.queries.ListRolesIDDESC(ctx, postgres_db.ListRolesIDDESCParams(filterParams))
 
-	case util.SortTuple{Field: "name", Direction: "asc"}:
+	case Sort{Field: "name", Direction: "asc"}:
 		rsts, err = s.queries.ListRolesNameASC(ctx, postgres_db.ListRolesNameASCParams(filterParams))
 
-	case util.SortTuple{Field: "name", Direction: "desc"}:
+	case Sort{Field: "name", Direction: "desc"}:
 		rsts, err = s.queries.ListRolesNameDESC(ctx, postgres_db.ListRolesNameDESCParams(filterParams))
 
-	case util.SortTuple{Field: "privilege", Direction: "asc"}:
+	case Sort{Field: "privilege", Direction: "asc"}:
 		rsts, err = s.queries.ListRolesPrivilegeASC(ctx, postgres_db.ListRolesPrivilegeASCParams(filterParams))
 
-	case util.SortTuple{Field: "privilege", Direction: "desc"}:
+	case Sort{Field: "privilege", Direction: "desc"}:
 		rsts, err = s.queries.ListRolesPrivilegeDESC(ctx, postgres_db.ListRolesPrivilegeDESCParams(filterParams))
 
-	case util.SortTuple{Field: "created", Direction: "asc"}:
+	case Sort{Field: "created", Direction: "asc"}:
 		rsts, err = s.queries.ListRolesCreatedASC(ctx, postgres_db.ListRolesCreatedASCParams(filterParams))
 
-	case util.SortTuple{Field: "created", Direction: "desc"}:
+	case Sort{Field: "created", Direction: "desc"}:
 		rsts, err = s.queries.ListRolesCreatedDESC(ctx, postgres_db.ListRolesCreatedDESCParams(filterParams))
 
-	case util.SortTuple{Field: "modified", Direction: "asc"}:
+	case Sort{Field: "modified", Direction: "asc"}:
 		rsts, err = s.queries.ListRolesModifiedASC(ctx, postgres_db.ListRolesModifiedASCParams(filterParams))
 
-	case util.SortTuple{Field: "modified", Direction: "desc"}:
+	case Sort{Field: "modified", Direction: "desc"}:
 		rsts, err = s.queries.ListRolesModifiedDESC(ctx, postgres_db.ListRolesModifiedDESCParams(filterParams))
 
 	default:
 		rsts, err = s.queries.ListRolesIDASC(ctx, postgres_db.ListRolesIDASCParams(filterParams))
 	}
-
 	if err != nil {
 		return nil, err
 	}
 
-	var users []PublicRole
+	var roles []Role
 	for _, rst := range rsts {
-		users = append(users, ToPublicRole(&rst))
+		roles = append(roles, ToRole(&rst))
 	}
 
-	return &users, nil
+	return &roles, nil
 }
 
 // User Routes
 
 // Moderator Routes
-func (s *Service) Create(ctx context.Context, params CreateParams, requestPrivilege int32) (*PublicRole, error) {
-	if params.Privilege == nil {
-		*params.Privilege = 0
+func (s *Service) Create(ctx context.Context, params RoleParameters, claims auth.ProfileClaims) (*Role, error) {
+	if !(params.Name.Valid && params.Privilege.Valid) {
+		return nil, errors.New("Unauthorized")
 	}
 
-	if *params.Privilege > requestPrivilege {
+	if params.Privilege.Int32 > claims.Privilege && s.cm.GetPrivileges().AdminPrivilege > claims.Privilege {
 		return nil, errors.New("Unauthorized")
 	}
 
 	var rst postgres_db.Role
 	var err error
-	if params.Metadata != nil {
-		rst, err = s.queries.CreateRole(ctx, postgres_db.CreateRoleParams{Name: params.Name, Metadata: params.Metadata})
-	} else {
-		rst, err = s.queries.CreateRoleBasic(ctx, params.Name)
-	}
 
+	if params.Metadata != nil {
+		rst, err = s.queries.CreateRole(ctx, postgres_db.CreateRoleParams{
+			Name:      params.Name.String,
+			Privilege: params.Privilege,
+			Metadata:  params.Metadata,
+		})
+	} else {
+		rst, err = s.queries.CreateRoleBasic(ctx, postgres_db.CreateRoleBasicParams{
+			Name:      params.Name.String,
+			Privilege: params.Privilege,
+		})
+	}
 	if err != nil {
 		return nil, err
 	}
 
-	user := ToPublicRole(&rst)
-
-	return &user, nil
+	role := ToRole(&rst)
+	return &role, nil
 }
 
-func (s *Service) Update(ctx context.Context, params UpdateParams, requestPrivilege int32) (*PublicRole, error) {
-	role, err := s.queries.GetRole(ctx, params.ID)
-	if role.Privilege > requestPrivilege {
+func (s *Service) Update(ctx context.Context, params RoleParameters, claims auth.ProfileClaims) (*Role, error) {
+	if !(params.ID.Valid) {
+		return nil, errors.New("Missing id")
+	}
+
+	if params.Privilege.Int32 > claims.Privilege && s.cm.GetPrivileges().AdminPrivilege > claims.Privilege {
 		return nil, errors.New("Unauthorized")
 	}
 
-	rst, err := s.queries.UpdateRole(ctx, postgres_db.UpdateRoleParams{Name: util.ToPgText(params.Name), Metadata: params.Metadata})
+	tmp, err := s.queries.GetRole(ctx, params.ID.Int32)
+	if tmp.Privilege > claims.Privilege && s.cm.GetPrivileges().AdminPrivilege > claims.Privilege {
+		return nil, errors.New("Unauthorized")
+	}
+
+	rst, err := s.queries.UpdateRole(ctx, postgres_db.UpdateRoleParams{
+		Name:     params.Name,
+		Metadata: params.Metadata,
+	})
 	if err != nil {
 		return nil, err
 	}
 
-	user := ToPublicRole(&rst)
-
-	return &user, nil
+	role := ToRole(&rst)
+	return &role, nil
 }
 
-func (s *Service) UpdatePrivilege(ctx context.Context, params UpdatePrivilegeParams, requestPrivilege int32) (*PublicRole, error) {
-	role, err := s.queries.GetRole(ctx, params.ID)
-	if role.Privilege > requestPrivilege {
+func (s *Service) UpdatePrivilege(ctx context.Context, params RoleParameters, claims auth.ProfileClaims) (*Role, error) {
+	if !(params.ID.Valid) {
+		return nil, errors.New("Missing id")
+	}
+
+	if params.Privilege.Int32 > claims.Privilege && s.cm.GetPrivileges().AdminPrivilege > claims.Privilege {
+		return nil, errors.New("Unauthorized")
+	}
+
+	tmp, err := s.queries.GetRole(ctx, params.ID.Int32)
+	if tmp.Privilege > claims.Privilege && s.cm.GetPrivileges().AdminPrivilege > claims.Privilege {
 		return nil, errors.New("Unauthorized")
 	}
 
 	rst, err := s.queries.UpdateRolePrivilege(ctx, postgres_db.UpdateRolePrivilegeParams{
-		ID:        params.ID,
-		Privilege: util.ToPgInt4(params.Privilege),
+		ID:        params.ID.Int32,
+		Privilege: params.Privilege,
 	})
-
 	if err != nil {
 		return nil, err
 	}
 
-	user := ToPublicRole(&rst)
-
-	return &user, nil
+	role := ToRole(&rst)
+	return &role, nil
 }
 
-func (s *Service) Delete(ctx context.Context, id int32, user_privilege int32) error {
-	rst, err := s.queries.GetRole(ctx, id)
-	if rst.Privilege > user_privilege {
+func (s *Service) Delete(ctx context.Context, params RoleParameters, claims auth.ProfileClaims) error {
+	if !(params.ID.Valid) {
+		return errors.New("Missing id")
+	}
+
+	if params.Privilege.Int32 > claims.Privilege && s.cm.GetPrivileges().AdminPrivilege > claims.Privilege {
 		return errors.New("Unauthorized")
 	}
 
-	err = s.queries.DeleteRole(ctx, id)
+	rst, err := s.queries.GetRole(ctx, params.ID.Int32)
+	if rst.Privilege > claims.Privilege && s.cm.GetPrivileges().AdminPrivilege > claims.Privilege {
+		return errors.New("Unauthorized")
+	}
+
+	err = s.queries.DeleteRole(ctx, params.ID.Int32)
 	if err != nil {
 		return err
 	}

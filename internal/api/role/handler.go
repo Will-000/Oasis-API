@@ -8,48 +8,71 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/golang-jwt/jwt/v5"
 )
 
 type Handler struct {
-	service *Service
+	service   *Service
+	jwtSecret []byte
 }
 
-func NewHandler(s *Service) *Handler {
-	return &Handler{service: s}
+func NewHandler(s *Service, jwtSecret []byte) *Handler {
+	return &Handler{
+		service:   s,
+		jwtSecret: jwtSecret,
+	}
 }
 
-func (h *Handler) RegisterPublicRoutes(r chi.Router) {
-	r.Get("/role/{id}", h.GetRoleHandler)
-	r.Get("/role", h.GetFilteredRolesHandler)
-}
+func (h *Handler) RegisterRoutes(r chi.Router) {
+	// Public Routes
+	r.Get("/", h.GetRoleHandler)
+	r.Get("/list", h.GetFilteredRolesHandler)
 
-func (h *Handler) RegisterUserRoutes(r chi.Router) {
-}
+	// Authenticated Routes
+	r.Group(func(r chi.Router) {
+		r.Use(middleware.AuthMiddleware(h.jwtSecret))
 
-func (h *Handler) RegisterModeratorRoutes(r chi.Router) {
-	r.Post("/role", h.CreateRoleHandler)
-	r.Patch("/role/{id}", h.UpdateRoleHandler)
-	r.Delete("/role/{id}", h.DeleteRoleHandler)
-}
+	})
 
-func (h *Handler) RegisterAdminRoutes(r chi.Router) {
+	// User Routes
+	r.Group(func(r chi.Router) {
+		r.Use(middleware.AuthMiddleware(h.jwtSecret))
+		r.Use(middleware.RequirePrivilege(h.service.cm.GetPrivileges().UserPrivilege))
+
+	})
+
+	// Moderator Routes
+	r.Group(func(r chi.Router) {
+		r.Use(middleware.AuthMiddleware(h.jwtSecret))
+		r.Use(middleware.RequirePrivilege(h.service.cm.GetPrivileges().ModeratorPrivilege))
+
+		r.Post("/", h.CreateRoleHandler)
+		r.Patch("/", h.UpdateRoleHandler)
+		r.Delete("/", h.DeleteRoleHandler)
+	})
+
+	// Admin Routes
+	r.Group(func(r chi.Router) {
+		r.Use(middleware.AuthMiddleware(h.jwtSecret))
+		r.Use(middleware.RequirePrivilege(h.service.cm.GetPrivileges().AdminPrivilege))
+
+	})
+
 }
 
 // Public Routes
 func (h *Handler) GetRoleHandler(w http.ResponseWriter, r *http.Request) {
 	// Request Handling
-	var req struct {
-		ID int32 `json:"id"`
-	}
+	var req RoleRequest
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request payload", http.StatusBadRequest)
 		return
 	}
 
+	params := ToRoleParameters(&req)
+
 	// Call Service
-	role, err := h.service.Get(r.Context(), req.ID)
+	role, err := h.service.Get(r.Context(), params)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -64,71 +87,13 @@ func (h *Handler) GetFilteredRolesHandler(w http.ResponseWriter, r *http.Request
 	// Request Handling
 	query := r.URL.Query()
 
-	var params ListFilteredParams
-	var err error
-
-	params.Limit, err = util.UrlToInt32(query, "limit")
+	req, err := ExtractRoleQueryRequest(query)
 	if err != nil {
-		http.Error(w, "Invalid limit parameter: "+err.Error(), http.StatusBadRequest)
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
-	params.Offset, err = util.UrlToInt32(query, "offset")
-	if err != nil {
-		http.Error(w, "Invalid offset parameter: "+err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	params.Sort = util.UrlToString(query, "sort")
-	params.Query = util.UrlToString(query, "query")
-
-	params.MinID, err = util.UrlToInt32(query, "min_id")
-	if err != nil {
-		http.Error(w, "Invalid min_id parameter: "+err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	params.MaxID, err = util.UrlToInt32(query, "max_id")
-	if err != nil {
-		http.Error(w, "Invalid max_id parameter: "+err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	params.MinPrivilege, err = util.UrlToInt32(query, "min_privilege")
-	if err != nil {
-		http.Error(w, "Invalid min_privilege parameter: "+err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	params.MaxPrivilege, err = util.UrlToInt32(query, "max_privilege")
-	if err != nil {
-		http.Error(w, "Invalid max_privilege parameter: "+err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	params.MinCreated, err = util.UrlToTimestamptz(query, "min_created")
-	if err != nil {
-		http.Error(w, "Invalid min_created parameter: "+err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	params.MaxCreated, err = util.UrlToTimestamptz(query, "max_created")
-	if err != nil {
-		http.Error(w, "Invalid max_created parameter: "+err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	params.MinModified, err = util.UrlToTimestamptz(query, "min_modified")
-	if err != nil {
-		http.Error(w, "Invalid min_modified parameter: "+err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	params.MaxModified, err = util.UrlToTimestamptz(query, "max_modified")
-	if err != nil {
-		http.Error(w, "Invalid max_modified parameter: "+err.Error(), http.StatusBadRequest)
-		return
-	}
+	params := ToRoleQueryParameters(req, h.service.cm.GetRoleDefault())
 
 	// Call Service
 	fmt.Printf("Filtered Roles Params: %+v\n", params)
@@ -151,42 +116,30 @@ func (h *Handler) GetFilteredRolesHandler(w http.ResponseWriter, r *http.Request
 // Moderator Routes
 func (h *Handler) CreateRoleHandler(w http.ResponseWriter, r *http.Request) {
 	// Claim extraction
-	claims, ok := r.Context().Value(middleware.ProfileContextKey).(jwt.MapClaims)
+	claims, ok := middleware.GetProfileClaims(r.Context())
 	if !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-
-	userIDFloat, ok := claims["user_id"].(float64)
-	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-	userID := int32(userIDFloat)
-
-	userPrivilegeFloat, ok := claims["privilege"].(float64)
-	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-	userPrivilege := int32(userPrivilegeFloat)
 
 	// Request Handling
-	var req CreateParams
+	var req RoleRequest
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request payload", http.StatusBadRequest)
 		return
 	}
 
+	params := ToRoleParameters(&req)
+
 	// Metadata injection
-	tmp, err := util.AddToJson(req.Metadata, map[string]any{"creator_id": userID})
+	tmp, err := util.AddToJson(params.Metadata, map[string]any{"creator_id": claims.ProfileID})
 	if err == nil {
-		req.Metadata = tmp
+		params.Metadata = tmp
 	}
 
 	// Call Service
-	role, err := h.service.Create(r.Context(), req, userPrivilege)
+	role, err := h.service.Create(r.Context(), params, claims)
 
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -200,29 +153,25 @@ func (h *Handler) CreateRoleHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) UpdateRoleHandler(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value(middleware.ProfileContextKey).(jwt.MapClaims)
+	// Claim extraction
+	claims, ok := middleware.GetProfileClaims(r.Context())
 	if !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-
-	userPrivilegeFloat, ok := claims["privilege"].(float64)
-	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-	userPrivilege := int32(userPrivilegeFloat)
 
 	// Request Handling
-	var req UpdateParams
+	var req RoleRequest
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request payload", http.StatusBadRequest)
 		return
 	}
 
+	params := ToRoleParameters(&req)
+
 	// Call Service
-	role, err := h.service.Update(r.Context(), req, userPrivilege)
+	role, err := h.service.Update(r.Context(), params, claims)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -234,31 +183,25 @@ func (h *Handler) UpdateRoleHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) DeleteRoleHandler(w http.ResponseWriter, r *http.Request) {
-	claims, ok := r.Context().Value(middleware.ProfileContextKey).(jwt.MapClaims)
+	// Claim extraction
+	claims, ok := middleware.GetProfileClaims(r.Context())
 	if !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-
-	userPrivilegeFloat, ok := claims["privilege"].(float64)
-	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-	userPrivilege := int32(userPrivilegeFloat)
 
 	// Request Handling
-	var req struct {
-		ID int32 `json:"id"`
-	}
+	var req RoleRequest
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request payload", http.StatusBadRequest)
 		return
 	}
 
+	params := ToRoleParameters(&req)
+
 	// Call Service
-	err := h.service.Delete(r.Context(), req.ID, userPrivilege)
+	err := h.service.Delete(r.Context(), params, claims)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

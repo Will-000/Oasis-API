@@ -23,12 +23,8 @@ services:
     build: .
     ports:
       - "8080:8080"
-    environment:
-      - ADMIN_EMAIL=admin@oasis.com
-      - ADMIN_PASSWORD=password123
-      - ADMIN_USERNAME=ADMIN
-      - ADMIN_HANDLE=ADMIN
-      - JWT_SECRET=my_secret_secret
+    volumes:
+      - ./config.json:/app/config.json
     depends_on:
       db:
         condition: service_healthy
