@@ -126,7 +126,7 @@ func (s *Service) Login(ctx context.Context, req LoginRequest, existingRawToken 
 			Handler:   profile.Handle,
 			RoleID:    profile.RoleID,
 			Privilege: profile.Privilege,
-			IsPrimary: profile.IsPrimary.Bool,
+			IsPrimary: profile.IsPrimary,
 		})
 	}
 

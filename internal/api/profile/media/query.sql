@@ -2,13 +2,26 @@
 
 
 -- name: CreateProfileMediaStateBasic :one
-INSERT INTO profile_media (profile_id, media_id) VALUES ($1, $2) RETURNING *;
+INSERT INTO profile_media (
+    profile_id, media_id,
+    viewed,
+    progress,
+    "like",
+    "dislike",
+    favorite,
+    metadata
+) VALUES (
+    $1, $2,
+    COALESCE(sqlc.narg('viewed'), false),
+    COALESCE(sqlc.narg('progress'), 0.0),
+    COALESCE(sqlc.narg('like'), false),
+    COALESCE(sqlc.narg('dislike'), false),
+    COALESCE(sqlc.narg('favorite'), false),
+    COALESCE(sqlc.narg('metadata'), '{}'::jsonb)
+) RETURNING *;
 
 -- name: GetProfileMediaState :one
 SELECT * FROM profile_media WHERE profile_id = $1 AND media_id = $2 LIMIT 1;
-
--- name: GetProfilesMediaState :many
-SELECT * FROM profile_media WHERE profile_id = $1;
 
 -- name: UpsertProfileMediaState :one
 INSERT INTO profile_media (
@@ -34,15 +47,8 @@ ON CONFLICT (profile_id, media_id) DO UPDATE SET
 RETURNING *;
 
 -- name: UpdateProfileMediaPermission :one
-UPDATE profile_media SET permission = $3
-WHERE profile_id = $1 AND media_id = $2 RETURNING *;
-
--- name: UpdateProfileMediaOwned :one
-UPDATE profile_media SET owned = $3
+UPDATE profile_media SET permission = COALESCE(sqlc.narg('permission'), permission)
 WHERE profile_id = $1 AND media_id = $2 RETURNING *;
 
 -- name: DeleteProfileMediaState :exec
 DELETE FROM profile_media WHERE profile_id = $1 AND media_id = $2;
-
--- name: DeleteAllProfileMediaStates :exec
-DELETE FROM profile_media WHERE profile_id = $1;

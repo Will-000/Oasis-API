@@ -1,35 +1,57 @@
 -- Profile-Profile Methods
 
 
--- name: CreateProfileConnection :one
+-- name: CreateRelation :one
 INSERT INTO profile_profile (
     send_profile, receive_profile,
-    type, metadata
+    type,
+    public,
+    blocked,
+    metadata
 ) VALUES (
     $1, $2,
-    $3, COALESCE(sqlc.narg('metadata'), '{}'::jsonb)
+    COALESCE(sqlc.narg('type'), ''),
+    COALESCE(sqlc.narg('public'), false),
+    COALESCE(sqlc.narg('blocked'), false),
+    COALESCE(sqlc.narg('metadata'), '{}'::jsonb)
 ) RETURNING *;
 
--- name: GetProfileAConnections :many
-SELECT * FROM profile_profile WHERE send_profile = $1;
+-- name: GetSenderRelations :many
+SELECT * FROM profile_profile WHERE send_profile = $1 AND
+public = COALESCE(sqlc.narg('public'), true) AND blocked = false;
 
--- name: GetProfileBConnections :many
-SELECT * FROM profile_profile WHERE receive_profile = $1;
+-- name: GetReceiverRelations :many
+SELECT * FROM profile_profile WHERE receive_profile = $1 AND
+public = COALESCE(sqlc.narg('public'), true) AND blocked = COALESCE(sqlc.narg('blocked'), false);
 
--- name: GetProfileAConnectionsByType :many
-SELECT * FROM profile_profile WHERE send_profile = $1 AND type = $2;
+-- name: GetSenderRelationsByType :many
+SELECT * FROM profile_profile WHERE send_profile = $1 AND type = $2 AND
+public = COALESCE(sqlc.narg('public'), true) AND blocked = false;
 
--- name: GetProfileBConnectionsByType :many
-SELECT * FROM profile_profile WHERE receive_profile = $1 AND type = $2;
+-- name: GetReceiverRelationsByType :many
+SELECT * FROM profile_profile WHERE receive_profile = $1 AND type = $2 AND
+public = COALESCE(sqlc.narg('public'), true) AND blocked = COALESCE(sqlc.narg('blocked'), false);
 
--- name: GetProfilesConnection :one
-SELECT * FROM profile_profile WHERE send_profile = $1 AND receive_profile = $2 LIMIT 1;
+-- name: GetSenderRelation :one
+SELECT * FROM profile_profile WHERE send_profile = $1 AND receive_profile = $2 AND
+public = COALESCE(sqlc.narg('public'), true) AND blocked = false;
 
--- name: UpdateProfileConnection :one
+-- name: GetReceiverRelation :one
+SELECT * FROM profile_profile WHERE send_profile = $1 AND receive_profile = $2 AND
+public = COALESCE(sqlc.narg('public'), true) AND blocked = COALESCE(sqlc.narg('blocked'), false);
+
+-- name: UpdateRelation :one
 UPDATE profile_profile SET
-    type = $3, modified = NOW(),
+    modified = NOW(),
+    type = COALESCE(sqlc.narg('type'), type),
     metadata = COALESCE(sqlc.narg('metadata'), metadata)
 WHERE send_profile = $1 AND receive_profile = $2 RETURNING *;
 
--- name: DeleteProfilesConnection :exec
+-- name: UpdateRelationBlockStatus :one
+UPDATE profile_profile SET
+    modified = NOW(),
+    blocked = COALESCE(sqlc.narg('blocked'), blocked)
+WHERE send_profile = $1 AND receive_profile = $2 RETURNING *;
+
+-- name: DeleteRelation :exec
 DELETE FROM profile_profile WHERE send_profile = $1 AND receive_profile = $2;

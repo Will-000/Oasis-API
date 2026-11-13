@@ -32,10 +32,10 @@ CREATE TABLE profile (
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     deleted TIMESTAMPTZ,
-    profile_picture TEXT,
-    bio TEXT,
+    profile_picture TEXT NOT NULL DEFAULT '',
+    bio TEXT NOT NULL DEFAULT '',
     role_id INT NOT NULL REFERENCES role(id) ON DELETE RESTRICT,
-    is_primary BOOL,
+    is_primary BOOL NOT NULL DEFAULT false,
     metadata JSONB NOT NULL DEFAULT '{}'::JSONB
 );
 
@@ -59,7 +59,7 @@ CREATE TABLE collection (
     metadata JSONB NOT NULL DEFAULT '{}'::JSONB,
     thumb_path TEXT,
     thumb_url TEXT,
-    public BOOL DEFAULT FALSE,
+    public BOOL NOT NULL DEFAULT FALSE,
     owner_id INT REFERENCES profile(id) ON DELETE SET NULL
 );
 
@@ -91,7 +91,7 @@ CREATE TABLE media (
     metadata JSONB NOT NULL DEFAULT '{}'::JSONB,
     file_type TEXT,
     duration FLOAT,
-    public BOOL DEFAULT FALSE,
+    public BOOL NOT NULL DEFAULT FALSE,
     owner_id INT REFERENCES profile(id) ON DELETE SET NULL
 );
 
@@ -141,10 +141,12 @@ CREATE TABLE profile_session (
 CREATE TABLE profile_profile (
     send_profile INT NOT NULL REFERENCES profile(id) ON DELETE CASCADE,
     receive_profile INT NOT NULL REFERENCES profile(id) ON DELETE CASCADE,
-    type VARCHAR(255) NOT NULL DEFAULT 'Following',
+    type VARCHAR(255) NOT NULL DEFAULT '',
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    metadata JSONB NOT NULL DEFAULT '{}'::JSONB,
+    public BOOL NOT NULL DEFAULT FALSE,
+    blocked BOOL NOT NULL DEFAULT FALSE,
+    metadata JSONB DEFAULT '{}'::JSONB,
     PRIMARY KEY (send_profile, receive_profile),
     CHECK (send_profile <> receive_profile)
 );
@@ -153,16 +155,16 @@ CREATE TABLE profile_profile (
 CREATE TABLE profile_media (
     profile_id INT NOT NULL REFERENCES profile(id) ON DELETE CASCADE,
     media_id INT NOT NULL REFERENCES media(id) ON DELETE CASCADE,
-    owned BOOL DEFAULT FALSE,
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    viewed INT DEFAULT 0,
-    progress FLOAT DEFAULT 0.0,
-    "like" BOOL DEFAULT FALSE,
-    "dislike" BOOL DEFAULT FALSE,
-    favorite BOOL DEFAULT FALSE,
+    viewed INT NOT NULL DEFAULT 0,
+    progress FLOAT NOT NULL DEFAULT 0.0,
+    "like" BOOL NOT NULL DEFAULT FALSE,
+    "dislike" BOOL NOT NULL DEFAULT FALSE,
+    favorite BOOL NOT NULL DEFAULT FALSE,
+    public BOOL NOT NULL DEFAULT FALSE,
+    permission INT NOT NULL DEFAULT 0,
     metadata JSONB NOT NULL DEFAULT '{}'::JSONB,
-    permission VARCHAR(255),
     PRIMARY KEY (profile_id, media_id)
 );
 
@@ -170,16 +172,16 @@ CREATE TABLE profile_media (
 CREATE TABLE profile_collection (
     profile_id INT REFERENCES profile(id) ON DELETE CASCADE,
     collection_id INT REFERENCES collection(id) ON DELETE CASCADE,
-    owned BOOL DEFAULT FALSE,
     created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     modified TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    viewed INT DEFAULT 0,
-    progress FLOAT DEFAULT 0.0,
-    "like" BOOL DEFAULT FALSE,
-    "dislike" BOOL DEFAULT FALSE,
-    favorite BOOL DEFAULT FALSE,
+    viewed INT NOT NULL DEFAULT 0,
+    progress FLOAT NOT NULL DEFAULT 0.0,
+    "like" BOOL NOT NULL DEFAULT FALSE,
+    "dislike" BOOL NOT NULL DEFAULT FALSE,
+    favorite BOOL NOT NULL DEFAULT FALSE,
+    public BOOL NOT NULL DEFAULT FALSE,
+    permission INT NOT NULL DEFAULT 0,
     metadata JSONB NOT NULL DEFAULT '{}'::JSONB,
-    permission VARCHAR(255),
     PRIMARY KEY (profile_id, collection_id)
 );
 
@@ -188,6 +190,8 @@ CREATE TABLE collection_media (
     collection_id INT REFERENCES collection(id) ON DELETE CASCADE,
     media_id INT REFERENCES media(id) ON DELETE CASCADE,
     type VARCHAR(255) NOT NULL DEFAULT 'Related',
+    public BOOL NOT NULL DEFAULT FALSE,
+    owner_id INT REFERENCES profile(id) ON DELETE SET NULL,
     PRIMARY KEY (collection_id, media_id, type)
 );
 

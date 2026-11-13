@@ -2,22 +2,40 @@
 
 
 -- name: CreateProfileCollectionStateBasic :one
-INSERT INTO profile_collection (profile_id, collection_id) VALUES ($1, $2) RETURNING *;
+INSERT INTO profile_collection (
+    profile_id, collection_id,
+    viewed,
+    progress,
+    "like",
+    "dislike",
+    favorite,
+    metadata
+) VALUES (
+    $1, $2,
+    COALESCE(sqlc.narg('viewed'), false),
+    COALESCE(sqlc.narg('progress'), 0.0),
+    COALESCE(sqlc.narg('like'), false),
+    COALESCE(sqlc.narg('dislike'), false),
+    COALESCE(sqlc.narg('favorite'), false),
+    COALESCE(sqlc.narg('metadata'), '{}'::jsonb)
+) RETURNING *;
 
 -- name: GetProfileCollectionState :one
 SELECT * FROM profile_collection WHERE profile_id = $1 AND collection_id = $2 LIMIT 1;
 
--- name: GetProfilesCollectionState :many
-SELECT * FROM profile_collection WHERE profile_id = $1;
-
 -- name: UpsertProfileCollectionState :one
 INSERT INTO profile_collection (
     profile_id, collection_id, modified,
-    viewed, progress, "like", "dislike", favorite, metadata
+    viewed,
+    progress,
+    "like",
+    "dislike",
+    favorite,
+    metadata
 ) VALUES (
     $1, $2, NOW(),
     COALESCE(sqlc.narg('viewed'), false),
-    COALESCE(sqlc.narg('progress'), 0),
+    COALESCE(sqlc.narg('progress'), 0.0),
     COALESCE(sqlc.narg('like'), false),
     COALESCE(sqlc.narg('dislike'), false),
     COALESCE(sqlc.narg('favorite'), false),
@@ -34,15 +52,8 @@ ON CONFLICT (profile_id, collection_id) DO UPDATE SET
 RETURNING *;
 
 -- name: UpdateProfileCollectionPermission :one
-UPDATE profile_collection SET permission = $3
-WHERE profile_id = $1 AND collection_id = $2 RETURNING *;
-
--- name: UpdateProfileCollectionOwned :one
-UPDATE profile_collection SET owned = $3
+UPDATE profile_collection SET permission = COALESCE(sqlc.narg('permission'), permission)
 WHERE profile_id = $1 AND collection_id = $2 RETURNING *;
 
 -- name: DeleteProfileCollectionState :exec
 DELETE FROM profile_collection WHERE profile_id = $1 AND collection_id = $2;
-
--- name: DeleteAllProfileCollectionStates :exec
-DELETE FROM profile_collection WHERE profile_id = $1;

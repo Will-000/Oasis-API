@@ -1,9 +1,11 @@
 package collections
 
 import (
+	"Oasis-Go/internal/api/auth"
+	"Oasis-Go/internal/config"
 	"Oasis-Go/internal/postgres_db"
-	"Oasis-Go/internal/util"
 	"context"
+	"errors"
 )
 
 type Service struct {
@@ -15,48 +17,18 @@ func NewService(q *postgres_db.Queries) *Service {
 }
 
 // User to Collection Service
-func (s *Service) CreateUserCollectionStateBasic(ctx context.Context, user_id, collection_id int32) (*PublicUserCollectionState, error) {
+func (s *Service) Create(ctx context.Context, params CollectionStateParameters, claims auth.ProfileClaims) (*CollectionState, error) {
+	if !(params.ProfileID.Valid || params.CollectionID.Valid) {
+		return nil, errors.New("Missing profile_id and collection_id")
+	}
+
+	if params.ProfileID.Int32 != claims.ProfileID {
+		return nil, errors.New("Unauthorized")
+	}
+
 	rst, err := s.queries.CreateProfileCollectionStateBasic(ctx, postgres_db.CreateProfileCollectionStateBasicParams{
-		ProfileID:    user_id,
-		CollectionID: collection_id,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	state := ToPublicCollectionState(&rst)
-	return &state, nil
-}
-
-func (s *Service) GetUserCollectionState(ctx context.Context, user_id, collection_id int32) (*PublicUserCollectionState, error) {
-	rst, err := s.queries.GetProfileCollectionState(ctx, postgres_db.GetProfileCollectionStateParams{
-		ProfileID:    user_id,
-		CollectionID: collection_id,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	state := ToPublicCollectionState(&rst)
-	return &state, nil
-}
-
-func (s *Service) GetUsersCollectionState(ctx context.Context, user_id int32) (*[]PublicUserCollectionState, error) {
-	rsts, err := s.queries.GetProfilesCollectionState(ctx, user_id)
-	if err != nil {
-		return nil, err
-	}
-	var states []PublicUserCollectionState
-	for _, rst := range rsts {
-		states = append(states, ToPublicCollectionState(&rst))
-	}
-	return &states, nil
-}
-
-func (s *Service) UpsertUserCollectionState(ctx context.Context, params UserCollectionStateRequest) (*PublicUserCollectionState, error) {
-	rst, err := s.queries.UpsertProfileCollectionState(ctx, postgres_db.UpsertProfileCollectionStateParams{
-		ProfileID:    params.UserID,
-		CollectionID: params.CollectionID,
+		ProfileID:    params.ProfileID.Int32,
+		CollectionID: params.CollectionID.Int32,
 		Viewed:       params.Viewed,
 		Progress:     params.Progress,
 		Like:         params.Like,
@@ -68,54 +40,95 @@ func (s *Service) UpsertUserCollectionState(ctx context.Context, params UserColl
 		return nil, err
 	}
 
-	state := ToPublicCollectionState(&rst)
+	state := ToCollectionState(&rst)
 	return &state, nil
 }
 
-func (s *Service) UpdateUserCollectionPermission(ctx context.Context, user_id, collection_id int32, permission string) (*PublicUserCollectionState, error) {
+func (s *Service) Get(ctx context.Context, params CollectionStateParameters, claims auth.ProfileClaims) (*CollectionState, error) {
+	if !(params.ProfileID.Valid || params.CollectionID.Valid) {
+		return nil, errors.New("Missing profile_id and collection_id")
+	}
+
+	rst, err := s.queries.GetProfileCollectionState(ctx, postgres_db.GetProfileCollectionStateParams{
+		ProfileID:    params.ProfileID.Int32,
+		CollectionID: params.CollectionID.Int32,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	if !rst.Public && (rst.ProfileID != claims.ProfileID || rst.Permission > config.PermissionView) {
+		return nil, errors.New("Unauthorized")
+	}
+
+	state := ToCollectionState(&rst)
+	return &state, nil
+}
+
+func (s *Service) Upsert(ctx context.Context, params CollectionStateParameters, claims auth.ProfileClaims) (*CollectionState, error) {
+	if !(params.ProfileID.Valid || params.CollectionID.Valid) {
+		return nil, errors.New("Missing profile_id and collection_id")
+	}
+
+	if params.ProfileID.Int32 != claims.ProfileID {
+		return nil, errors.New("Unauthorized")
+	}
+
+	rst, err := s.queries.UpsertProfileCollectionState(ctx, postgres_db.UpsertProfileCollectionStateParams{
+		ProfileID:    params.ProfileID.Int32,
+		CollectionID: params.CollectionID.Int32,
+		Viewed:       params.Viewed,
+		Progress:     params.Progress,
+		Like:         params.Like,
+		Dislike:      params.Dislike,
+		Favorite:     params.Favorite,
+		Metadata:     params.Metadata,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	state := ToCollectionState(&rst)
+	return &state, nil
+}
+
+func (s *Service) UpdatePermission(ctx context.Context, params CollectionStateParameters, claims auth.ProfileClaims) (*CollectionState, error) {
+	if !(params.ProfileID.Valid || params.CollectionID.Valid || params.Permission.Valid) {
+		return nil, errors.New("Missing profile_id and collection_id")
+	}
+
+	if params.ProfileID.Int32 != claims.ProfileID {
+		return nil, errors.New("Unauthorized")
+	}
+
+	// Add check for permission
+
 	rst, err := s.queries.UpdateProfileCollectionPermission(ctx, postgres_db.UpdateProfileCollectionPermissionParams{
-		ProfileID:    user_id,
-		CollectionID: collection_id,
-		Permission:   util.ToPgText(&permission),
+		ProfileID:    params.ProfileID.Int32,
+		CollectionID: params.CollectionID.Int32,
+		Permission:   params.Permission,
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	state := ToPublicCollectionState(&rst)
-
+	state := ToCollectionState(&rst)
 	return &state, nil
 }
 
-func (s *Service) UpdateUserCollectionOwned(ctx context.Context, user_id, collection_id int32, owned bool) (*PublicUserCollectionState, error) {
-	rst, err := s.queries.UpdateProfileCollectionOwned(ctx, postgres_db.UpdateProfileCollectionOwnedParams{
-		ProfileID:    user_id,
-		CollectionID: collection_id,
-		Owned:        util.ToPgBool(&owned),
-	})
-	if err != nil {
-		return nil, err
+func (s *Service) Delete(ctx context.Context, params CollectionStateParameters, claims auth.ProfileClaims) error {
+	if !(params.ProfileID.Valid || params.CollectionID.Valid || params.Permission.Valid) {
+		return errors.New("Missing profile_id and collection_id")
 	}
 
-	state := ToPublicCollectionState(&rst)
+	if params.ProfileID.Int32 != claims.ProfileID {
+		return errors.New("Unauthorized")
+	}
 
-	return &state, nil
-}
-
-func (s *Service) DeleteUserCollectionState(ctx context.Context, user_id, collection_id int32) error {
 	err := s.queries.DeleteProfileCollectionState(ctx, postgres_db.DeleteProfileCollectionStateParams{
-		ProfileID:    user_id,
-		CollectionID: collection_id,
+		ProfileID:    params.ProfileID.Int32,
+		CollectionID: params.CollectionID.Int32,
 	})
-	if err != nil {
-		return err
-	}
-
-	return nil
-}
-
-func (s *Service) DeleteAllUserCollectionStates(ctx context.Context, user_id int32) error {
-	err := s.queries.DeleteAllProfileCollectionStates(ctx, user_id)
 	if err != nil {
 		return err
 	}

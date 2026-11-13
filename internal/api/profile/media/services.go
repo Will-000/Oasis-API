@@ -1,9 +1,11 @@
 package media
 
 import (
+	"Oasis-Go/internal/api/auth"
+	"Oasis-Go/internal/config"
 	"Oasis-Go/internal/postgres_db"
-	"Oasis-Go/internal/util"
 	"context"
+	"errors"
 )
 
 type Service struct {
@@ -15,48 +17,18 @@ func NewService(q *postgres_db.Queries) *Service {
 }
 
 // User to Media Services
-func (s *Service) CreateUserMediaStateBasic(ctx context.Context, user_id, media_id int32) (*PublicUserMediaState, error) {
+func (s *Service) Create(ctx context.Context, params MediaStateParameters, claims auth.ProfileClaims) (*MediaState, error) {
+	if !(params.ProfileID.Valid || params.MediaID.Valid) {
+		return nil, errors.New("Missing profile_id and collection_id")
+	}
+
+	if params.ProfileID.Int32 != claims.ProfileID {
+		return nil, errors.New("Unauthorized")
+	}
+
 	rst, err := s.queries.CreateProfileMediaStateBasic(ctx, postgres_db.CreateProfileMediaStateBasicParams{
-		ProfileID: user_id,
-		MediaID:   media_id,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	state := ToPublicUserMediaState(&rst)
-	return &state, nil
-}
-
-func (s *Service) GetUserMediaState(ctx context.Context, user_id, media_id int32) (*PublicUserMediaState, error) {
-	rst, err := s.queries.GetProfileMediaState(ctx, postgres_db.GetProfileMediaStateParams{
-		ProfileID: user_id,
-		MediaID:   media_id,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	state := ToPublicUserMediaState(&rst)
-	return &state, nil
-}
-
-func (s *Service) GetUsersMediaState(ctx context.Context, user_id int32) (*[]PublicUserMediaState, error) {
-	rsts, err := s.queries.GetProfilesMediaState(ctx, user_id)
-	if err != nil {
-		return nil, err
-	}
-	var states []PublicUserMediaState
-	for _, rst := range rsts {
-		states = append(states, ToPublicUserMediaState(&rst))
-	}
-	return &states, nil
-}
-
-func (s *Service) UpsertUserMediaState(ctx context.Context, params UserMediaStateRequest) (*PublicUserMediaState, error) {
-	rst, err := s.queries.UpsertProfileMediaState(ctx, postgres_db.UpsertProfileMediaStateParams{
-		ProfileID: params.UserID,
-		MediaID:   params.MediaID,
+		ProfileID: params.ProfileID.Int32,
+		MediaID:   params.MediaID.Int32,
 		Viewed:    params.Viewed,
 		Progress:  params.Progress,
 		Like:      params.Like,
@@ -68,54 +40,95 @@ func (s *Service) UpsertUserMediaState(ctx context.Context, params UserMediaStat
 		return nil, err
 	}
 
-	state := ToPublicUserMediaState(&rst)
+	state := ToMediaState(&rst)
 	return &state, nil
 }
 
-func (s *Service) UpdateUserMediaPermission(ctx context.Context, user_id, media_id int32, permission string) (*PublicUserMediaState, error) {
+func (s *Service) Get(ctx context.Context, params MediaStateParameters, claims auth.ProfileClaims) (*MediaState, error) {
+	if !(params.ProfileID.Valid || params.MediaID.Valid) {
+		return nil, errors.New("Missing profile_id and collection_id")
+	}
+
+	rst, err := s.queries.GetProfileMediaState(ctx, postgres_db.GetProfileMediaStateParams{
+		ProfileID: params.ProfileID.Int32,
+		MediaID:   params.MediaID.Int32,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	if !rst.Public && (rst.ProfileID != claims.ProfileID || rst.Permission > config.PermissionView) {
+		return nil, errors.New("Unauthorized")
+	}
+
+	state := ToMediaState(&rst)
+	return &state, nil
+}
+
+func (s *Service) Upsert(ctx context.Context, params MediaStateParameters, claims auth.ProfileClaims) (*MediaState, error) {
+	if !(params.ProfileID.Valid || params.MediaID.Valid) {
+		return nil, errors.New("Missing profile_id and collection_id")
+	}
+
+	if params.ProfileID.Int32 != claims.ProfileID {
+		return nil, errors.New("Unauthorized")
+	}
+
+	rst, err := s.queries.UpsertProfileMediaState(ctx, postgres_db.UpsertProfileMediaStateParams{
+		ProfileID: params.ProfileID.Int32,
+		MediaID:   params.MediaID.Int32,
+		Viewed:    params.Viewed,
+		Progress:  params.Progress,
+		Like:      params.Like,
+		Dislike:   params.Dislike,
+		Favorite:  params.Favorite,
+		Metadata:  params.Metadata,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	state := ToMediaState(&rst)
+	return &state, nil
+}
+
+func (s *Service) UpdatePermission(ctx context.Context, params MediaStateParameters, claims auth.ProfileClaims) (*MediaState, error) {
+	if !(params.ProfileID.Valid || params.MediaID.Valid || params.Permission.Valid) {
+		return nil, errors.New("Missing profile_id and collection_id")
+	}
+
+	if params.ProfileID.Int32 != claims.ProfileID {
+		return nil, errors.New("Unauthorized")
+	}
+
+	// Add check for permission
+
 	rst, err := s.queries.UpdateProfileMediaPermission(ctx, postgres_db.UpdateProfileMediaPermissionParams{
-		ProfileID:  user_id,
-		MediaID:    media_id,
-		Permission: util.ToPgText(&permission),
+		ProfileID:  params.ProfileID.Int32,
+		MediaID:    params.MediaID.Int32,
+		Permission: params.Permission,
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	state := ToPublicUserMediaState(&rst)
-
+	state := ToMediaState(&rst)
 	return &state, nil
 }
 
-func (s *Service) UpdateUserMediaOwned(ctx context.Context, user_id, media_id int32, owned bool) (*PublicUserMediaState, error) {
-	rst, err := s.queries.UpdateProfileMediaOwned(ctx, postgres_db.UpdateProfileMediaOwnedParams{
-		ProfileID: user_id,
-		MediaID:   media_id,
-		Owned:     util.ToPgBool(&owned),
-	})
-	if err != nil {
-		return nil, err
+func (s *Service) Delete(ctx context.Context, params MediaStateParameters, claims auth.ProfileClaims) error {
+	if !(params.ProfileID.Valid || params.MediaID.Valid || params.Permission.Valid) {
+		return errors.New("Missing profile_id and collection_id")
 	}
 
-	state := ToPublicUserMediaState(&rst)
+	if params.ProfileID.Int32 != claims.ProfileID {
+		return errors.New("Unauthorized")
+	}
 
-	return &state, nil
-}
-
-func (s *Service) DeleteUserMediaState(ctx context.Context, user_id, media_id int32) error {
 	err := s.queries.DeleteProfileMediaState(ctx, postgres_db.DeleteProfileMediaStateParams{
-		ProfileID: user_id,
-		MediaID:   media_id,
+		ProfileID: params.ProfileID.Int32,
+		MediaID:   params.MediaID.Int32,
 	})
-	if err != nil {
-		return err
-	}
-
-	return nil
-}
-
-func (s *Service) DeleteAllUserMediaStates(ctx context.Context, user_id int32) error {
-	err := s.queries.DeleteAllProfileMediaStates(ctx, user_id)
 	if err != nil {
 		return err
 	}

@@ -4,7 +4,6 @@ import (
 	"Oasis-Go/internal/api/auth"
 	"Oasis-Go/internal/config"
 	"Oasis-Go/internal/postgres_db"
-	"Oasis-Go/internal/util"
 	"context"
 	"errors"
 )
@@ -18,125 +17,97 @@ func NewService(q *postgres_db.Queries) *Service {
 }
 
 // Public
-func (s *Service) Get(ctx context.Context, id int32) (*PublicUserProfile, error) {
-	rst, err := s.queries.GetProfile(ctx, id)
+func (s *Service) Get(ctx context.Context, params ProfileParameters) (*Profile, error) {
+	if !(params.ID.Valid) {
+		return nil, errors.New("Missing id")
+	}
+
+	rst, err := s.queries.GetProfile(ctx, params.ID.Int32)
 	if err != nil {
 		return nil, err
 	}
 
-	profile := PublicUserProfile{
-		ID:             rst.ID,
-		Username:       rst.Username,
-		Handle:         rst.Handle,
-		Created:        rst.Created.Time,
-		Modified:       rst.Modified.Time,
-		ProfilePicture: &rst.ProfilePicture.String,
-		Bio:            &rst.Bio.String,
-		RoleID:         rst.RoleID,
-		Metadata:       rst.Metadata,
-	}
-
+	profile := ToProfile(&rst)
 	return &profile, nil
 }
 
 // Authenticated
-func (s *Service) Create(ctx context.Context, params CreateUserRequest, claims auth.ProfileClaims) (*PublicUserProfile, error) {
-	rst, err := s.queries.CreateProfile(ctx, postgres_db.CreateProfileParams{
-		AccountID:      claims.ProfileID,
-		Username:       params.Username,
-		Handle:         params.Handle,
-		ProfilePicture: util.ToPgText(params.ProfilePicture),
-		Privilege:      config.PrivilegeUser,
-		Bio:            util.ToPgText(params.Bio),
-		IsPrimary:      util.ToPgBool(params.IsPrimary),
-		Metadata:       params.Metadata,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	profile := PublicUserProfile{
-		ID:             rst.ID,
-		Username:       rst.Username,
-		Handle:         rst.Handle,
-		Created:        rst.Created.Time,
-		Modified:       rst.Modified.Time,
-		ProfilePicture: &rst.ProfilePicture.String,
-		Bio:            &rst.Bio.String,
-		RoleID:         rst.RoleID,
-		Metadata:       rst.Metadata,
-	}
-
-	return &profile, nil
-}
 
 // User
-func (s *Service) Update(ctx context.Context, params UpdateUserRequest, claims auth.ProfileClaims) (*PublicUserProfile, error) {
-	if params.ID != claims.ProfileID {
+func (s *Service) Update(ctx context.Context, params ProfileParameters, claims auth.ProfileClaims) (*Profile, error) {
+	if !(params.ID.Valid) {
+		return nil, errors.New("Missing id")
+	}
+
+	if params.ID.Int32 != claims.ProfileID {
 		return nil, errors.New("Unauthorized")
 	}
 
 	rst, err := s.queries.UpdateProfile(ctx, postgres_db.UpdateProfileParams{
-		ID:             params.ID,
-		Username:       util.ToPgText(params.Username),
-		ProfilePicture: util.ToPgText(params.ProfilePicture),
-		Bio:            util.ToPgText(params.Bio),
+		ID:             params.ID.Int32,
+		Username:       params.Username,
+		ProfilePicture: params.ProfilePicture,
+		Bio:            params.Bio,
 		Metadata:       params.Metadata,
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	profile := PublicUserProfile{
-		ID:             rst.ID,
-		Username:       rst.Username,
-		Handle:         rst.Handle,
-		Created:        rst.Created.Time,
-		Modified:       rst.Modified.Time,
-		ProfilePicture: &rst.ProfilePicture.String,
-		Bio:            &rst.Bio.String,
-		RoleID:         rst.RoleID,
-		Metadata:       rst.Metadata,
-	}
-
+	profile := ToProfile(&rst)
 	return &profile, nil
 }
 
-func (s *Service) UpdateHandle(ctx context.Context, id int32, handle string, claims auth.ProfileClaims) (*PublicUserProfile, error) {
-	if id != claims.ProfileID {
+func (s *Service) UpdateHandle(ctx context.Context, params ProfileParameters, claims auth.ProfileClaims) (*Profile, error) {
+	if !(params.ID.Valid) {
+		return nil, errors.New("Missing id")
+	}
+
+	if params.ID.Int32 != claims.ProfileID {
 		return nil, errors.New("Unauthorized")
 	}
 
 	rst, err := s.queries.UpdateProfileHandle(ctx,
-		postgres_db.UpdateProfileHandleParams{ID: id, Handle: util.ToPgText(&handle)},
+		postgres_db.UpdateProfileHandleParams{
+			ID:     params.RoleID.Int32,
+			Handle: params.Handle,
+		},
 	)
-
 	if err != nil {
 		return nil, err
 	}
 
-	profile := PublicUserProfile{
-		ID:             rst.ID,
-		Username:       rst.Username,
-		Handle:         rst.Handle,
-		Created:        rst.Created.Time,
-		Modified:       rst.Modified.Time,
-		ProfilePicture: &rst.ProfilePicture.String,
-		Bio:            &rst.Bio.String,
-		RoleID:         rst.RoleID,
-		Metadata:       rst.Metadata,
-	}
-
+	profile := ToProfile(&rst)
 	return &profile, nil
 }
 
-func (s *Service) Deactivate(ctx context.Context, id int32, claims auth.ProfileClaims) error {
-	if id != claims.ProfileID || claims.Privilege >= config.PrivilegeModerator {
+func (s *Service) Deactivate(ctx context.Context, params ProfileParameters, claims auth.ProfileClaims) error {
+	if !(params.ID.Valid) {
+		return errors.New("Missing id")
+	}
+
+	if params.ID.Int32 != claims.ProfileID || claims.Privilege >= config.PrivilegeModerator {
 		return errors.New("Unauthorized")
 	}
 
-	err := s.queries.DeactivateProfile(ctx, id)
+	err := s.queries.DeactivateProfile(ctx, params.ID.Int32)
+	if err != nil {
+		return err
+	}
 
+	return nil
+}
+
+func (s *Service) Delete(ctx context.Context, params ProfileParameters, claims auth.ProfileClaims) error {
+	if !(params.ID.Valid) {
+		return errors.New("Missing id")
+	}
+
+	if params.ID.Int32 != claims.ProfileID || claims.Privilege >= config.PrivilegeModerator {
+		return errors.New("Unauthorized")
+	}
+
+	err := s.queries.DeleteProfile(ctx, params.ID.Int32)
 	if err != nil {
 		return err
 	}
@@ -144,77 +115,55 @@ func (s *Service) Deactivate(ctx context.Context, id int32, claims auth.ProfileC
 	return err
 }
 
-func (s *Service) Delete(ctx context.Context, id int32, claims auth.ProfileClaims) error {
-	if id != claims.ProfileID || claims.Privilege >= config.PrivilegeModerator {
-		return errors.New("Unauthorized")
+func (s *Service) RecoverUser(ctx context.Context, params ProfileParameters, claims auth.ProfileClaims) (*Profile, error) {
+	if !(params.ID.Valid) {
+		return nil, errors.New("Missing id")
 	}
 
-	err := s.queries.DeleteProfile(ctx, id)
-
-	if err != nil {
-		return err
-	}
-
-	return err
-}
-
-func (s *Service) RecoverUser(ctx context.Context, id int32, claims auth.ProfileClaims) (*PublicUserProfile, error) {
-	if id != claims.ProfileID {
+	if params.ID.Int32 != claims.ProfileID {
 		return nil, errors.New("Unauthorized")
 	}
 
-	rst, error := s.queries.RecoverProfile(ctx, id)
-
+	rst, error := s.queries.RecoverProfile(ctx, params.ID.Int32)
 	if error != nil {
 		return nil, error
 	}
 
-	profile := PublicUserProfile{
-		ID:             rst.ID,
-		Username:       rst.Username,
-		Handle:         rst.Handle,
-		Created:        rst.Created.Time,
-		Modified:       rst.Modified.Time,
-		ProfilePicture: &rst.ProfilePicture.String,
-		Bio:            &rst.Bio.String,
-		RoleID:         rst.RoleID,
-		Metadata:       rst.Metadata,
-	}
-
+	profile := ToProfile(&rst)
 	return &profile, nil
 }
 
 // Moderator
 
 // Admin
-func (s *Service) UpdateRole(ctx context.Context, id int32, role_id int32, claims auth.ProfileClaims) (*PublicUserProfile, error) {
-	role, err := s.queries.GetRole(ctx, role_id)
+func (s *Service) UpdateRole(ctx context.Context, params ProfileParameters, claims auth.ProfileClaims) (*Profile, error) {
+	if !(params.ID.Valid && params.RoleID.Valid) {
+		return nil, errors.New("Missing id")
+	}
+
+	if params.ID.Int32 != claims.ProfileID {
+		return nil, errors.New("Unauthorized")
+	}
+
+	role, err := s.queries.GetRole(ctx, params.RoleID.Int32)
 	if err != nil {
 		return nil, err
 	}
 
 	if role.Privilege > claims.Privilege && claims.Privilege < config.PrivilegeAdmin {
-		return nil, errors.New("unauthorized")
+		return nil, errors.New("Unauthorized")
 	}
 
 	rst, err := s.queries.UpdateProfileRole(ctx,
-		postgres_db.UpdateProfileRoleParams{ID: id, RoleID: util.ToPgInt4(&role_id)},
+		postgres_db.UpdateProfileRoleParams{
+			ID:     params.ID.Int32,
+			RoleID: params.RoleID,
+		},
 	)
 	if err != nil {
 		return nil, err
 	}
 
-	profile := PublicUserProfile{
-		ID:             rst.ID,
-		Username:       rst.Username,
-		Handle:         rst.Handle,
-		Created:        rst.Created.Time,
-		Modified:       rst.Modified.Time,
-		ProfilePicture: &rst.ProfilePicture.String,
-		Bio:            &rst.Bio.String,
-		RoleID:         rst.RoleID,
-		Metadata:       rst.Metadata,
-	}
-
+	profile := ToProfile(&rst)
 	return &profile, nil
 }

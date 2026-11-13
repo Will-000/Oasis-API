@@ -1,8 +1,10 @@
 package relationships
 
 import (
+	"Oasis-Go/internal/api/auth"
 	"Oasis-Go/internal/postgres_db"
 	"context"
+	"errors"
 )
 
 type Service struct {
@@ -14,130 +16,164 @@ func NewService(q *postgres_db.Queries) *Service {
 }
 
 // User to User Services
-func (s *Service) CreateUserConnection(ctx context.Context, params UserConnectionRequest) (*PublicUserConnection, error) {
-	rst, error := s.queries.CreateProfileConnection(ctx, postgres_db.CreateProfileConnectionParams{
-		SendProfile:    params.AID,
-		ReceiveProfile: params.BID,
-		Type:           *params.Type,
+func (s *Service) Create(ctx context.Context, params RelationshipParameters, claims auth.ProfileClaims) (*Relationship, error) {
+	if !(params.SenderID.Valid || params.ReceiverID.Valid) {
+		return nil, errors.New("Missing profile_id and collection_id")
+	}
+
+	if params.SenderID.Int32 != claims.ProfileID {
+		return nil, errors.New("Unauthorized")
+	}
+
+	if params.SenderID == params.ReceiverID {
+		return nil, errors.New("Cannot use the same sender and receiver")
+	}
+
+	rst, err := s.queries.CreateRelation(ctx, postgres_db.CreateRelationParams{
+		SendProfile:    params.SenderID.Int32,
+		ReceiveProfile: params.ReceiverID.Int32,
+		Type:           params.Type,
+		Public:         params.Public,
+		Blocked:        params.Blocked,
 		Metadata:       params.Metadata,
 	})
-	if error != nil {
-		return nil, error
+	if err != nil {
+		return nil, err
 	}
 
-	user := ToPublicUserConnection(&rst)
-
-	return &user, nil
+	relation := ToRelation(&rst)
+	return &relation, nil
 }
 
-func (s *Service) GetUserAConnections(ctx context.Context, a_id int32) (*[]PublicUserConnection, error) {
-	rsts, error := s.queries.GetProfileAConnections(ctx, a_id)
-	if error != nil {
-		return nil, error
+func (s *Service) Get(ctx context.Context, params RelationshipParameters, claims auth.ProfileClaims) (*[]Relationship, error) {
+	var rsts []postgres_db.ProfileProfile
+	var err error
+
+	if params.SenderID.Valid && !params.ReceiverID.Valid {
+		if !params.Type.Valid {
+			rsts, err = s.queries.GetSenderRelations(ctx, postgres_db.GetSenderRelationsParams{
+				SendProfile: params.SenderID.Int32,
+				Public:      params.Public,
+			})
+		} else {
+			rsts, err = s.queries.GetSenderRelationsByType(ctx, postgres_db.GetSenderRelationsByTypeParams{
+				SendProfile: params.SenderID.Int32,
+				Type:        params.Type.String,
+				Public:      params.Public,
+			})
+		}
+	} else if !params.SenderID.Valid && params.ReceiverID.Valid {
+		if !params.Type.Valid {
+			rsts, err = s.queries.GetReceiverRelations(ctx, postgres_db.GetReceiverRelationsParams{
+				ReceiveProfile: params.ReceiverID.Int32,
+				Public:         params.Public,
+				Blocked:        params.Blocked,
+			})
+		} else {
+			rsts, err = s.queries.GetReceiverRelationsByType(ctx, postgres_db.GetReceiverRelationsByTypeParams{
+				ReceiveProfile: params.ReceiverID.Int32,
+				Type:           params.Type.String,
+				Public:         params.Public,
+				Blocked:        params.Blocked,
+			})
+		}
+	} else if params.SenderID.Valid && params.ReceiverID.Valid {
+		if params.SenderID.Int32 == claims.ProfileID {
+			rst, err_ := s.queries.GetSenderRelation(ctx, postgres_db.GetSenderRelationParams{
+				SendProfile:    params.SenderID.Int32,
+				ReceiveProfile: params.ReceiverID.Int32,
+				Public:         params.Public,
+			})
+			rsts = append(rsts, rst)
+			err = err_
+		} else if params.ReceiverID.Int32 == claims.ProfileID {
+			rst, err_ := s.queries.GetReceiverRelation(ctx, postgres_db.GetReceiverRelationParams{
+				SendProfile:    params.SenderID.Int32,
+				ReceiveProfile: params.ReceiverID.Int32,
+				Public:         params.Public,
+			})
+			rsts = append(rsts, rst)
+			err = err_
+		}
+	}
+	if err != nil {
+		return nil, err
 	}
 
-	var users []PublicUserConnection
+	var relations []Relationship
 	for _, rst := range rsts {
-		users = append(users, ToPublicUserConnection(&rst))
+		if (rst.Public == false && (rst.SendProfile != claims.ProfileID && rst.ReceiveProfile != claims.ProfileID)) || (rst.Blocked == true && claims.ProfileID != rst.ReceiveProfile) {
+			continue
+		}
+
+		relations = append(relations, ToRelation(&rst))
 	}
 
-	return &users, nil
+	return &relations, nil
 }
 
-func (s *Service) GetUserBConnections(ctx context.Context, b_id int32) (*[]PublicUserConnection, error) {
-	rsts, error := s.queries.GetProfileBConnections(ctx, b_id)
-	if error != nil {
-		return nil, error
+func (s *Service) Update(ctx context.Context, params RelationshipParameters, claims auth.ProfileClaims) (*Relationship, error) {
+	if !(params.SenderID.Valid || params.ReceiverID.Valid) {
+		return nil, errors.New("Missing profile_id and collection_id")
 	}
 
-	var users []PublicUserConnection
-	for _, rst := range rsts {
-		users = append(users, ToPublicUserConnection(&rst))
+	if params.SenderID.Int32 != claims.ProfileID {
+		return nil, errors.New("Unauthorized")
 	}
 
-	return &users, nil
-}
-
-func (s *Service) GetUserAConnectionsType(ctx context.Context, a_id int32, type_ string) (*[]PublicUserConnection, error) {
-	rsts, error := s.queries.GetProfileAConnectionsByType(ctx,
-		postgres_db.GetProfileAConnectionsByTypeParams{
-			SendProfile: a_id,
-			Type:        type_,
-		},
-	)
-	if error != nil {
-		return nil, error
-	}
-
-	var users []PublicUserConnection
-	for _, rst := range rsts {
-		users = append(users, ToPublicUserConnection(&rst))
-	}
-
-	return &users, nil
-}
-
-func (s *Service) GetUserBConnectionsType(ctx context.Context, b_id int32, type_ string) (*[]PublicUserConnection, error) {
-	rsts, error := s.queries.GetProfileBConnectionsByType(ctx,
-		postgres_db.GetProfileBConnectionsByTypeParams{
-			ReceiveProfile: b_id,
-			Type:           type_,
-		},
-	)
-	if error != nil {
-		return nil, error
-	}
-
-	var users []PublicUserConnection
-	for _, rst := range rsts {
-		users = append(users, ToPublicUserConnection(&rst))
-	}
-
-	return &users, nil
-}
-
-func (s *Service) GetUsersConnection(ctx context.Context, a_id int32, b_id int32) (*PublicUserConnection, error) {
-	rst, error := s.queries.GetProfilesConnection(ctx,
-		postgres_db.GetProfilesConnectionParams{
-			SendProfile:    a_id,
-			ReceiveProfile: b_id,
-		},
-	)
-	if error != nil {
-		return nil, error
-	}
-
-	user := ToPublicUserConnection(&rst)
-
-	return &user, nil
-}
-
-func (s *Service) UpdateUserConnection(ctx context.Context, params UserConnectionRequest) (*PublicUserConnection, error) {
-	rst, error := s.queries.UpdateProfileConnection(ctx, postgres_db.UpdateProfileConnectionParams{
-		SendProfile:    params.AID,
-		ReceiveProfile: params.BID,
-		Type:           *params.Type,
+	rst, err := s.queries.UpdateRelation(ctx, postgres_db.UpdateRelationParams{
+		SendProfile:    params.SenderID.Int32,
+		ReceiveProfile: params.ReceiverID.Int32,
+		Type:           params.Type,
 		Metadata:       params.Metadata,
 	})
-	if error != nil {
-		return nil, error
+	if err != nil {
+		return nil, err
 	}
 
-	user := ToPublicUserConnection(&rst)
-
-	return &user, nil
+	relation := ToRelation(&rst)
+	return &relation, nil
 }
 
-func (s *Service) DeleteUserConnetion(ctx context.Context, a_id int32, b_id int32) error {
-	error := s.queries.DeleteProfilesConnection(ctx,
-		postgres_db.DeleteProfilesConnectionParams{
-			SendProfile:    a_id,
-			ReceiveProfile: b_id,
+func (s *Service) UpdateBlockStatus(ctx context.Context, params RelationshipParameters, claims auth.ProfileClaims) (*Relationship, error) {
+	if !(params.SenderID.Valid || params.ReceiverID.Valid) {
+		return nil, errors.New("Missing profile_id and collection_id")
+	}
+
+	if params.SenderID.Int32 != claims.ProfileID {
+		return nil, errors.New("Unauthorized")
+	}
+
+	rst, err := s.queries.UpdateRelationBlockStatus(ctx, postgres_db.UpdateRelationBlockStatusParams{
+		SendProfile:    params.SenderID.Int32,
+		ReceiveProfile: params.ReceiverID.Int32,
+		Blocked:        params.Blocked,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	relation := ToRelation(&rst)
+	return &relation, nil
+}
+
+func (s *Service) Delete(ctx context.Context, params RelationshipParameters, claims auth.ProfileClaims) error {
+	if !(params.SenderID.Valid || params.ReceiverID.Valid) {
+		return errors.New("Missing profile_id and collection_id")
+	}
+
+	if params.SenderID.Int32 != claims.ProfileID {
+		return errors.New("Unauthorized")
+	}
+
+	err := s.queries.DeleteRelation(ctx,
+		postgres_db.DeleteRelationParams{
+			SendProfile:    params.SenderID.Int32,
+			ReceiveProfile: params.ReceiverID.Int32,
 		},
 	)
-
-	if error != nil {
-		return error
+	if err != nil {
+		return err
 	}
 
 	return nil

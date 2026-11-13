@@ -1,10 +1,12 @@
 package profile
 
 import (
+	"Oasis-Go/internal/api/profile/collections"
+	"Oasis-Go/internal/api/profile/media"
+	"Oasis-Go/internal/api/profile/relationships"
 	"Oasis-Go/internal/config"
 	"Oasis-Go/internal/middleware"
 	"encoding/json"
-	"fmt"
 	"log"
 	"net/http"
 
@@ -24,6 +26,20 @@ func NewHandler(s *Service, jwtSecret []byte) *Handler {
 }
 
 func (h *Handler) RegisterRoutes(r chi.Router) {
+	// Inherits
+	collectionServices := collections.NewService(h.service.queries)
+	collectionHandler := collections.NewHandler(collectionServices, h.jwtSecret)
+
+	mediaServices := media.NewService(h.service.queries)
+	mediaHandler := media.NewHandler(mediaServices, h.jwtSecret)
+
+	relationshipServices := relationships.NewService(h.service.queries)
+	relationshipHandler := relationships.NewHandler(relationshipServices, h.jwtSecret)
+
+	r.Route("/collection", collectionHandler.RegisterRoutes)
+	r.Route("/media", mediaHandler.RegisterRoutes)
+	r.Route("/relation", relationshipHandler.RegisterRoutes)
+
 	// Public Routes
 	r.Get("/", h.GetProfile)
 
@@ -31,7 +47,6 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Group(func(r chi.Router) {
 		r.Use(middleware.AuthMiddleware(h.jwtSecret))
 
-		r.Post("/", h.CreateProfile)
 	})
 
 	// User Routes
@@ -66,17 +81,17 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 // Public
 func (h *Handler) GetProfile(w http.ResponseWriter, r *http.Request) {
 	// Request Handling
-	var req struct {
-		ID int32 `json:"id"`
-	}
+	var req ProfileRequest
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request payload", http.StatusBadRequest)
 		return
 	}
 
+	params := ToProfileParameters(&req)
+
 	// Call Service
-	profile, err := h.service.Get(r.Context(), req.ID)
+	profile, err := h.service.Get(r.Context(), params)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -90,35 +105,6 @@ func (h *Handler) GetProfile(w http.ResponseWriter, r *http.Request) {
 }
 
 // Authenticated
-func (h *Handler) CreateProfile(w http.ResponseWriter, r *http.Request) {
-	// Claim extraction
-	claims, ok := middleware.GetProfileClaims(r.Context())
-	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	// Request Handling
-	var req CreateUserRequest
-
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request payload", http.StatusBadRequest)
-		return
-	}
-
-	// Call Service
-	profile, err := h.service.Create(r.Context(), req, claims)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]any{
-		"data": profile,
-	})
-}
 
 // User
 func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
@@ -130,15 +116,17 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Request Handling
-	var req UpdateUserRequest
+	var req ProfileRequest
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, fmt.Sprintf("Invalid request payload: %v", err), http.StatusBadRequest)
+		http.Error(w, "Invalid request payload", http.StatusBadRequest)
 		return
 	}
 
+	params := ToProfileParameters(&req)
+
 	// Call Service
-	profile, err := h.service.Update(r.Context(), req, claims)
+	profile, err := h.service.Update(r.Context(), params, claims)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -160,18 +148,17 @@ func (h *Handler) UpdateProfileHandle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Request Handling
-	var req struct {
-		ID     int32  `json:"id"`
-		Handle string `json:"handle"`
-	}
+	var req ProfileRequest
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request payload", http.StatusBadRequest)
 		return
 	}
 
+	params := ToProfileParameters(&req)
+
 	// Call Service
-	profile, err := h.service.UpdateHandle(r.Context(), req.ID, req.Handle, claims)
+	profile, err := h.service.UpdateHandle(r.Context(), params, claims)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -193,17 +180,17 @@ func (h *Handler) RecoverProfile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Request Handling
-	var req struct {
-		ID int32 `json:"id"`
-	}
+	var req ProfileRequest
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request payload", http.StatusBadRequest)
 		return
 	}
 
+	params := ToProfileParameters(&req)
+
 	// Call Service
-	profile, err := h.service.RecoverUser(r.Context(), req.ID, claims)
+	profile, err := h.service.RecoverUser(r.Context(), params, claims)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -225,17 +212,17 @@ func (h *Handler) DeactivateProfile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Request Handling
-	var req struct {
-		ID int32 `json:"id"`
-	}
+	var req ProfileRequest
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request payload", http.StatusBadRequest)
 		return
 	}
 
+	params := ToProfileParameters(&req)
+
 	// Call Service
-	err := h.service.Deactivate(r.Context(), req.ID, claims)
+	err := h.service.Deactivate(r.Context(), params, claims)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -254,17 +241,17 @@ func (h *Handler) DeleteProfile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Request Handling
-	var req struct {
-		ID int32 `json:"id"`
-	}
+	var req ProfileRequest
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request payload", http.StatusBadRequest)
 		return
 	}
 
+	params := ToProfileParameters(&req)
+
 	// Call Service
-	err := h.service.Delete(r.Context(), req.ID, claims)
+	err := h.service.Delete(r.Context(), params, claims)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -288,19 +275,17 @@ func (h *Handler) UpdateProfileRole(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Request Handling
-	var req struct {
-		ID     int32 `json:"id"`
-		RoleID int32 `json:"role_id"`
-	}
+	var req ProfileRequest
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request payload", http.StatusBadRequest)
-		log.Println("Check 3")
 		return
 	}
 
+	params := ToProfileParameters(&req)
+
 	// Call Service
-	profile, err := h.service.UpdateRole(r.Context(), req.ID, req.RoleID, claims)
+	profile, err := h.service.UpdateRole(r.Context(), params, claims)
 	if err != nil {
 		log.Println("Check 4")
 		http.Error(w, err.Error(), http.StatusInternalServerError)

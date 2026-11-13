@@ -52,98 +52,55 @@ func (q *Queries) BootstrapAdmin(ctx context.Context, arg BootstrapAdminParams) 
 	return err
 }
 
-const createProfile = `-- name: CreateProfile :one
-
-
-WITH r AS (
-    INSERT INTO role (name, privilege)
-    VALUES ('user', $6)
-    ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
-    RETURNING id
-)
-INSERT INTO profile (
-    account_id, username,
-    handle, profile_picture,
-    bio, role_id,
-    is_primary, metadata
-) Values (
-    $1, $2,
-    $3, $4,
-    $5, (SELECT id FROM r),
-    $7, COALESCE($8, '{}'::jsonb)
-)
-RETURNING id, username, handle, created, modified, profile_picture, bio, role_id, metadata
-`
-
-type CreateProfileParams struct {
-	AccountID      int32
-	Username       string
-	Handle         string
-	ProfilePicture pgtype.Text
-	Bio            pgtype.Text
-	Privilege      int32
-	IsPrimary      pgtype.Bool
-	Metadata       interface{}
-}
-
-type CreateProfileRow struct {
-	ID             int32
-	Username       string
-	Handle         string
-	Created        pgtype.Timestamptz
-	Modified       pgtype.Timestamptz
-	ProfilePicture pgtype.Text
-	Bio            pgtype.Text
-	RoleID         int32
-	Metadata       []byte
-}
-
-// Profile Methods
-func (q *Queries) CreateProfile(ctx context.Context, arg CreateProfileParams) (CreateProfileRow, error) {
-	row := q.db.QueryRow(ctx, createProfile,
-		arg.AccountID,
-		arg.Username,
-		arg.Handle,
-		arg.ProfilePicture,
-		arg.Bio,
-		arg.Privilege,
-		arg.IsPrimary,
-		arg.Metadata,
-	)
-	var i CreateProfileRow
-	err := row.Scan(
-		&i.ID,
-		&i.Username,
-		&i.Handle,
-		&i.Created,
-		&i.Modified,
-		&i.ProfilePicture,
-		&i.Bio,
-		&i.RoleID,
-		&i.Metadata,
-	)
-	return i, err
-}
-
 const createProfileCollectionStateBasic = `-- name: CreateProfileCollectionStateBasic :one
 
 
-INSERT INTO profile_collection (profile_id, collection_id) VALUES ($1, $2) RETURNING profile_id, collection_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission
+INSERT INTO profile_collection (
+    profile_id, collection_id,
+    viewed,
+    progress,
+    "like",
+    "dislike",
+    favorite,
+    metadata
+) VALUES (
+    $1, $2,
+    COALESCE($3, false),
+    COALESCE($4, 0.0),
+    COALESCE($5, false),
+    COALESCE($6, false),
+    COALESCE($7, false),
+    COALESCE($8, '{}'::jsonb)
+) RETURNING profile_id, collection_id, created, modified, viewed, progress, "like", dislike, favorite, public, permission, metadata
 `
 
 type CreateProfileCollectionStateBasicParams struct {
 	ProfileID    int32
 	CollectionID int32
+	Viewed       interface{}
+	Progress     interface{}
+	Like         interface{}
+	Dislike      interface{}
+	Favorite     interface{}
+	Metadata     interface{}
 }
 
 // Profile-Collection Methods
 func (q *Queries) CreateProfileCollectionStateBasic(ctx context.Context, arg CreateProfileCollectionStateBasicParams) (ProfileCollection, error) {
-	row := q.db.QueryRow(ctx, createProfileCollectionStateBasic, arg.ProfileID, arg.CollectionID)
+	row := q.db.QueryRow(ctx, createProfileCollectionStateBasic,
+		arg.ProfileID,
+		arg.CollectionID,
+		arg.Viewed,
+		arg.Progress,
+		arg.Like,
+		arg.Dislike,
+		arg.Favorite,
+		arg.Metadata,
+	)
 	var i ProfileCollection
 	err := row.Scan(
 		&i.ProfileID,
 		&i.CollectionID,
-		&i.Owned,
 		&i.Created,
 		&i.Modified,
 		&i.Viewed,
@@ -151,37 +108,111 @@ func (q *Queries) CreateProfileCollectionStateBasic(ctx context.Context, arg Cre
 		&i.Like,
 		&i.Dislike,
 		&i.Favorite,
-		&i.Metadata,
+		&i.Public,
 		&i.Permission,
+		&i.Metadata,
 	)
 	return i, err
 }
 
-const createProfileConnection = `-- name: CreateProfileConnection :one
+const createProfileMediaStateBasic = `-- name: CreateProfileMediaStateBasic :one
+
+
+INSERT INTO profile_media (
+    profile_id, media_id,
+    viewed,
+    progress,
+    "like",
+    "dislike",
+    favorite,
+    metadata
+) VALUES (
+    $1, $2,
+    COALESCE($3, false),
+    COALESCE($4, 0.0),
+    COALESCE($5, false),
+    COALESCE($6, false),
+    COALESCE($7, false),
+    COALESCE($8, '{}'::jsonb)
+) RETURNING profile_id, media_id, created, modified, viewed, progress, "like", dislike, favorite, public, permission, metadata
+`
+
+type CreateProfileMediaStateBasicParams struct {
+	ProfileID int32
+	MediaID   int32
+	Viewed    interface{}
+	Progress  interface{}
+	Like      interface{}
+	Dislike   interface{}
+	Favorite  interface{}
+	Metadata  interface{}
+}
+
+// Profile-Media Methods
+func (q *Queries) CreateProfileMediaStateBasic(ctx context.Context, arg CreateProfileMediaStateBasicParams) (ProfileMedia, error) {
+	row := q.db.QueryRow(ctx, createProfileMediaStateBasic,
+		arg.ProfileID,
+		arg.MediaID,
+		arg.Viewed,
+		arg.Progress,
+		arg.Like,
+		arg.Dislike,
+		arg.Favorite,
+		arg.Metadata,
+	)
+	var i ProfileMedia
+	err := row.Scan(
+		&i.ProfileID,
+		&i.MediaID,
+		&i.Created,
+		&i.Modified,
+		&i.Viewed,
+		&i.Progress,
+		&i.Like,
+		&i.Dislike,
+		&i.Favorite,
+		&i.Public,
+		&i.Permission,
+		&i.Metadata,
+	)
+	return i, err
+}
+
+const createRelation = `-- name: CreateRelation :one
 
 
 INSERT INTO profile_profile (
     send_profile, receive_profile,
-    type, metadata
+    type,
+    public,
+    blocked,
+    metadata
 ) VALUES (
     $1, $2,
-    $3, COALESCE($4, '{}'::jsonb)
-) RETURNING send_profile, receive_profile, type, created, modified, metadata
+    COALESCE($3, ''),
+    COALESCE($4, false),
+    COALESCE($5, false),
+    COALESCE($6, '{}'::jsonb)
+) RETURNING send_profile, receive_profile, type, created, modified, public, blocked, metadata
 `
 
-type CreateProfileConnectionParams struct {
+type CreateRelationParams struct {
 	SendProfile    int32
 	ReceiveProfile int32
-	Type           string
+	Type           interface{}
+	Public         interface{}
+	Blocked        interface{}
 	Metadata       interface{}
 }
 
 // Profile-Profile Methods
-func (q *Queries) CreateProfileConnection(ctx context.Context, arg CreateProfileConnectionParams) (ProfileProfile, error) {
-	row := q.db.QueryRow(ctx, createProfileConnection,
+func (q *Queries) CreateRelation(ctx context.Context, arg CreateRelationParams) (ProfileProfile, error) {
+	row := q.db.QueryRow(ctx, createRelation,
 		arg.SendProfile,
 		arg.ReceiveProfile,
 		arg.Type,
+		arg.Public,
+		arg.Blocked,
 		arg.Metadata,
 	)
 	var i ProfileProfile
@@ -191,39 +222,9 @@ func (q *Queries) CreateProfileConnection(ctx context.Context, arg CreateProfile
 		&i.Type,
 		&i.Created,
 		&i.Modified,
+		&i.Public,
+		&i.Blocked,
 		&i.Metadata,
-	)
-	return i, err
-}
-
-const createProfileMediaStateBasic = `-- name: CreateProfileMediaStateBasic :one
-
-
-INSERT INTO profile_media (profile_id, media_id) VALUES ($1, $2) RETURNING profile_id, media_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission
-`
-
-type CreateProfileMediaStateBasicParams struct {
-	ProfileID int32
-	MediaID   int32
-}
-
-// Profile-Media Methods
-func (q *Queries) CreateProfileMediaStateBasic(ctx context.Context, arg CreateProfileMediaStateBasicParams) (ProfileMedia, error) {
-	row := q.db.QueryRow(ctx, createProfileMediaStateBasic, arg.ProfileID, arg.MediaID)
-	var i ProfileMedia
-	err := row.Scan(
-		&i.ProfileID,
-		&i.MediaID,
-		&i.Owned,
-		&i.Created,
-		&i.Modified,
-		&i.Viewed,
-		&i.Progress,
-		&i.Like,
-		&i.Dislike,
-		&i.Favorite,
-		&i.Metadata,
-		&i.Permission,
 	)
 	return i, err
 }
@@ -310,24 +311,6 @@ func (q *Queries) DeactivateProfile(ctx context.Context, id int32) error {
 	return err
 }
 
-const deleteAllProfileCollectionStates = `-- name: DeleteAllProfileCollectionStates :exec
-DELETE FROM profile_collection WHERE profile_id = $1
-`
-
-func (q *Queries) DeleteAllProfileCollectionStates(ctx context.Context, profileID int32) error {
-	_, err := q.db.Exec(ctx, deleteAllProfileCollectionStates, profileID)
-	return err
-}
-
-const deleteAllProfileMediaStates = `-- name: DeleteAllProfileMediaStates :exec
-DELETE FROM profile_media WHERE profile_id = $1
-`
-
-func (q *Queries) DeleteAllProfileMediaStates(ctx context.Context, profileID int32) error {
-	_, err := q.db.Exec(ctx, deleteAllProfileMediaStates, profileID)
-	return err
-}
-
 const deleteProfile = `-- name: DeleteProfile :exec
 DELETE FROM profile WHERE id = $1
 `
@@ -365,17 +348,17 @@ func (q *Queries) DeleteProfileMediaState(ctx context.Context, arg DeleteProfile
 	return err
 }
 
-const deleteProfilesConnection = `-- name: DeleteProfilesConnection :exec
+const deleteRelation = `-- name: DeleteRelation :exec
 DELETE FROM profile_profile WHERE send_profile = $1 AND receive_profile = $2
 `
 
-type DeleteProfilesConnectionParams struct {
+type DeleteRelationParams struct {
 	SendProfile    int32
 	ReceiveProfile int32
 }
 
-func (q *Queries) DeleteProfilesConnection(ctx context.Context, arg DeleteProfilesConnectionParams) error {
-	_, err := q.db.Exec(ctx, deleteProfilesConnection, arg.SendProfile, arg.ReceiveProfile)
+func (q *Queries) DeleteRelation(ctx context.Context, arg DeleteRelationParams) error {
+	_, err := q.db.Exec(ctx, deleteRelation, arg.SendProfile, arg.ReceiveProfile)
 	return err
 }
 
@@ -445,7 +428,7 @@ type GetAuthProfileRow struct {
 	Handle    string
 	RoleID    int32
 	Privilege int32
-	IsPrimary pgtype.Bool
+	IsPrimary bool
 }
 
 // Profile Login
@@ -495,175 +478,34 @@ func (q *Queries) GetMedia(ctx context.Context, id int32) (Media, error) {
 }
 
 const getProfile = `-- name: GetProfile :one
-SELECT id, username, handle, created, modified, profile_picture, bio, role_id, metadata
-FROM profile WHERE id = $1 AND deleted IS NULL
+
+
+SELECT id, account_id, username, handle, created, modified, deleted, profile_picture, bio, role_id, is_primary, metadata FROM profile WHERE id = $1 AND deleted IS NULL
 `
 
-type GetProfileRow struct {
-	ID             int32
-	Username       string
-	Handle         string
-	Created        pgtype.Timestamptz
-	Modified       pgtype.Timestamptz
-	ProfilePicture pgtype.Text
-	Bio            pgtype.Text
-	RoleID         int32
-	Metadata       []byte
-}
-
-func (q *Queries) GetProfile(ctx context.Context, id int32) (GetProfileRow, error) {
+// Profile Methods
+func (q *Queries) GetProfile(ctx context.Context, id int32) (Profile, error) {
 	row := q.db.QueryRow(ctx, getProfile, id)
-	var i GetProfileRow
+	var i Profile
 	err := row.Scan(
 		&i.ID,
+		&i.AccountID,
 		&i.Username,
 		&i.Handle,
 		&i.Created,
 		&i.Modified,
+		&i.Deleted,
 		&i.ProfilePicture,
 		&i.Bio,
 		&i.RoleID,
+		&i.IsPrimary,
 		&i.Metadata,
 	)
 	return i, err
 }
 
-const getProfileAConnections = `-- name: GetProfileAConnections :many
-SELECT send_profile, receive_profile, type, created, modified, metadata FROM profile_profile WHERE send_profile = $1
-`
-
-func (q *Queries) GetProfileAConnections(ctx context.Context, sendProfile int32) ([]ProfileProfile, error) {
-	rows, err := q.db.Query(ctx, getProfileAConnections, sendProfile)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ProfileProfile
-	for rows.Next() {
-		var i ProfileProfile
-		if err := rows.Scan(
-			&i.SendProfile,
-			&i.ReceiveProfile,
-			&i.Type,
-			&i.Created,
-			&i.Modified,
-			&i.Metadata,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const getProfileAConnectionsByType = `-- name: GetProfileAConnectionsByType :many
-SELECT send_profile, receive_profile, type, created, modified, metadata FROM profile_profile WHERE send_profile = $1 AND type = $2
-`
-
-type GetProfileAConnectionsByTypeParams struct {
-	SendProfile int32
-	Type        string
-}
-
-func (q *Queries) GetProfileAConnectionsByType(ctx context.Context, arg GetProfileAConnectionsByTypeParams) ([]ProfileProfile, error) {
-	rows, err := q.db.Query(ctx, getProfileAConnectionsByType, arg.SendProfile, arg.Type)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ProfileProfile
-	for rows.Next() {
-		var i ProfileProfile
-		if err := rows.Scan(
-			&i.SendProfile,
-			&i.ReceiveProfile,
-			&i.Type,
-			&i.Created,
-			&i.Modified,
-			&i.Metadata,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const getProfileBConnections = `-- name: GetProfileBConnections :many
-SELECT send_profile, receive_profile, type, created, modified, metadata FROM profile_profile WHERE receive_profile = $1
-`
-
-func (q *Queries) GetProfileBConnections(ctx context.Context, receiveProfile int32) ([]ProfileProfile, error) {
-	rows, err := q.db.Query(ctx, getProfileBConnections, receiveProfile)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ProfileProfile
-	for rows.Next() {
-		var i ProfileProfile
-		if err := rows.Scan(
-			&i.SendProfile,
-			&i.ReceiveProfile,
-			&i.Type,
-			&i.Created,
-			&i.Modified,
-			&i.Metadata,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const getProfileBConnectionsByType = `-- name: GetProfileBConnectionsByType :many
-SELECT send_profile, receive_profile, type, created, modified, metadata FROM profile_profile WHERE receive_profile = $1 AND type = $2
-`
-
-type GetProfileBConnectionsByTypeParams struct {
-	ReceiveProfile int32
-	Type           string
-}
-
-func (q *Queries) GetProfileBConnectionsByType(ctx context.Context, arg GetProfileBConnectionsByTypeParams) ([]ProfileProfile, error) {
-	rows, err := q.db.Query(ctx, getProfileBConnectionsByType, arg.ReceiveProfile, arg.Type)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ProfileProfile
-	for rows.Next() {
-		var i ProfileProfile
-		if err := rows.Scan(
-			&i.SendProfile,
-			&i.ReceiveProfile,
-			&i.Type,
-			&i.Created,
-			&i.Modified,
-			&i.Metadata,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const getProfileCollectionState = `-- name: GetProfileCollectionState :one
-SELECT profile_id, collection_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission FROM profile_collection WHERE profile_id = $1 AND collection_id = $2 LIMIT 1
+SELECT profile_id, collection_id, created, modified, viewed, progress, "like", dislike, favorite, public, permission, metadata FROM profile_collection WHERE profile_id = $1 AND collection_id = $2 LIMIT 1
 `
 
 type GetProfileCollectionStateParams struct {
@@ -677,7 +519,6 @@ func (q *Queries) GetProfileCollectionState(ctx context.Context, arg GetProfileC
 	err := row.Scan(
 		&i.ProfileID,
 		&i.CollectionID,
-		&i.Owned,
 		&i.Created,
 		&i.Modified,
 		&i.Viewed,
@@ -685,14 +526,15 @@ func (q *Queries) GetProfileCollectionState(ctx context.Context, arg GetProfileC
 		&i.Like,
 		&i.Dislike,
 		&i.Favorite,
-		&i.Metadata,
+		&i.Public,
 		&i.Permission,
+		&i.Metadata,
 	)
 	return i, err
 }
 
 const getProfileMediaState = `-- name: GetProfileMediaState :one
-SELECT profile_id, media_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission FROM profile_media WHERE profile_id = $1 AND media_id = $2 LIMIT 1
+SELECT profile_id, media_id, created, modified, viewed, progress, "like", dislike, favorite, public, permission, metadata FROM profile_media WHERE profile_id = $1 AND media_id = $2 LIMIT 1
 `
 
 type GetProfileMediaStateParams struct {
@@ -706,7 +548,6 @@ func (q *Queries) GetProfileMediaState(ctx context.Context, arg GetProfileMediaS
 	err := row.Scan(
 		&i.ProfileID,
 		&i.MediaID,
-		&i.Owned,
 		&i.Created,
 		&i.Modified,
 		&i.Viewed,
@@ -714,38 +555,75 @@ func (q *Queries) GetProfileMediaState(ctx context.Context, arg GetProfileMediaS
 		&i.Like,
 		&i.Dislike,
 		&i.Favorite,
-		&i.Metadata,
+		&i.Public,
 		&i.Permission,
+		&i.Metadata,
 	)
 	return i, err
 }
 
-const getProfilesCollectionState = `-- name: GetProfilesCollectionState :many
-SELECT profile_id, collection_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission FROM profile_collection WHERE profile_id = $1
+const getReceiverRelation = `-- name: GetReceiverRelation :one
+SELECT send_profile, receive_profile, type, created, modified, public, blocked, metadata FROM profile_profile WHERE send_profile = $1 AND receive_profile = $2 AND
+public = COALESCE($3, true) AND blocked = COALESCE($4, false)
 `
 
-func (q *Queries) GetProfilesCollectionState(ctx context.Context, profileID int32) ([]ProfileCollection, error) {
-	rows, err := q.db.Query(ctx, getProfilesCollectionState, profileID)
+type GetReceiverRelationParams struct {
+	SendProfile    int32
+	ReceiveProfile int32
+	Public         pgtype.Bool
+	Blocked        pgtype.Bool
+}
+
+func (q *Queries) GetReceiverRelation(ctx context.Context, arg GetReceiverRelationParams) (ProfileProfile, error) {
+	row := q.db.QueryRow(ctx, getReceiverRelation,
+		arg.SendProfile,
+		arg.ReceiveProfile,
+		arg.Public,
+		arg.Blocked,
+	)
+	var i ProfileProfile
+	err := row.Scan(
+		&i.SendProfile,
+		&i.ReceiveProfile,
+		&i.Type,
+		&i.Created,
+		&i.Modified,
+		&i.Public,
+		&i.Blocked,
+		&i.Metadata,
+	)
+	return i, err
+}
+
+const getReceiverRelations = `-- name: GetReceiverRelations :many
+SELECT send_profile, receive_profile, type, created, modified, public, blocked, metadata FROM profile_profile WHERE receive_profile = $1 AND
+public = COALESCE($2, true) AND blocked = COALESCE($3, false)
+`
+
+type GetReceiverRelationsParams struct {
+	ReceiveProfile int32
+	Public         pgtype.Bool
+	Blocked        pgtype.Bool
+}
+
+func (q *Queries) GetReceiverRelations(ctx context.Context, arg GetReceiverRelationsParams) ([]ProfileProfile, error) {
+	rows, err := q.db.Query(ctx, getReceiverRelations, arg.ReceiveProfile, arg.Public, arg.Blocked)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ProfileCollection
+	var items []ProfileProfile
 	for rows.Next() {
-		var i ProfileCollection
+		var i ProfileProfile
 		if err := rows.Scan(
-			&i.ProfileID,
-			&i.CollectionID,
-			&i.Owned,
+			&i.SendProfile,
+			&i.ReceiveProfile,
+			&i.Type,
 			&i.Created,
 			&i.Modified,
-			&i.Viewed,
-			&i.Progress,
-			&i.Like,
-			&i.Dislike,
-			&i.Favorite,
+			&i.Public,
+			&i.Blocked,
 			&i.Metadata,
-			&i.Permission,
 		); err != nil {
 			return nil, err
 		}
@@ -757,55 +635,41 @@ func (q *Queries) GetProfilesCollectionState(ctx context.Context, profileID int3
 	return items, nil
 }
 
-const getProfilesConnection = `-- name: GetProfilesConnection :one
-SELECT send_profile, receive_profile, type, created, modified, metadata FROM profile_profile WHERE send_profile = $1 AND receive_profile = $2 LIMIT 1
+const getReceiverRelationsByType = `-- name: GetReceiverRelationsByType :many
+SELECT send_profile, receive_profile, type, created, modified, public, blocked, metadata FROM profile_profile WHERE receive_profile = $1 AND type = $2 AND
+public = COALESCE($3, true) AND blocked = COALESCE($4, false)
 `
 
-type GetProfilesConnectionParams struct {
-	SendProfile    int32
+type GetReceiverRelationsByTypeParams struct {
 	ReceiveProfile int32
+	Type           string
+	Public         pgtype.Bool
+	Blocked        pgtype.Bool
 }
 
-func (q *Queries) GetProfilesConnection(ctx context.Context, arg GetProfilesConnectionParams) (ProfileProfile, error) {
-	row := q.db.QueryRow(ctx, getProfilesConnection, arg.SendProfile, arg.ReceiveProfile)
-	var i ProfileProfile
-	err := row.Scan(
-		&i.SendProfile,
-		&i.ReceiveProfile,
-		&i.Type,
-		&i.Created,
-		&i.Modified,
-		&i.Metadata,
+func (q *Queries) GetReceiverRelationsByType(ctx context.Context, arg GetReceiverRelationsByTypeParams) ([]ProfileProfile, error) {
+	rows, err := q.db.Query(ctx, getReceiverRelationsByType,
+		arg.ReceiveProfile,
+		arg.Type,
+		arg.Public,
+		arg.Blocked,
 	)
-	return i, err
-}
-
-const getProfilesMediaState = `-- name: GetProfilesMediaState :many
-SELECT profile_id, media_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission FROM profile_media WHERE profile_id = $1
-`
-
-func (q *Queries) GetProfilesMediaState(ctx context.Context, profileID int32) ([]ProfileMedia, error) {
-	rows, err := q.db.Query(ctx, getProfilesMediaState, profileID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ProfileMedia
+	var items []ProfileProfile
 	for rows.Next() {
-		var i ProfileMedia
+		var i ProfileProfile
 		if err := rows.Scan(
-			&i.ProfileID,
-			&i.MediaID,
-			&i.Owned,
+			&i.SendProfile,
+			&i.ReceiveProfile,
+			&i.Type,
 			&i.Created,
 			&i.Modified,
-			&i.Viewed,
-			&i.Progress,
-			&i.Like,
-			&i.Dislike,
-			&i.Favorite,
+			&i.Public,
+			&i.Blocked,
 			&i.Metadata,
-			&i.Permission,
 		); err != nil {
 			return nil, err
 		}
@@ -833,6 +697,112 @@ func (q *Queries) GetRole(ctx context.Context, id int32) (Role, error) {
 		&i.Metadata,
 	)
 	return i, err
+}
+
+const getSenderRelation = `-- name: GetSenderRelation :one
+SELECT send_profile, receive_profile, type, created, modified, public, blocked, metadata FROM profile_profile WHERE send_profile = $1 AND receive_profile = $2 AND
+public = COALESCE($3, true) AND blocked = false
+`
+
+type GetSenderRelationParams struct {
+	SendProfile    int32
+	ReceiveProfile int32
+	Public         pgtype.Bool
+}
+
+func (q *Queries) GetSenderRelation(ctx context.Context, arg GetSenderRelationParams) (ProfileProfile, error) {
+	row := q.db.QueryRow(ctx, getSenderRelation, arg.SendProfile, arg.ReceiveProfile, arg.Public)
+	var i ProfileProfile
+	err := row.Scan(
+		&i.SendProfile,
+		&i.ReceiveProfile,
+		&i.Type,
+		&i.Created,
+		&i.Modified,
+		&i.Public,
+		&i.Blocked,
+		&i.Metadata,
+	)
+	return i, err
+}
+
+const getSenderRelations = `-- name: GetSenderRelations :many
+SELECT send_profile, receive_profile, type, created, modified, public, blocked, metadata FROM profile_profile WHERE send_profile = $1 AND
+public = COALESCE($2, true) AND blocked = false
+`
+
+type GetSenderRelationsParams struct {
+	SendProfile int32
+	Public      pgtype.Bool
+}
+
+func (q *Queries) GetSenderRelations(ctx context.Context, arg GetSenderRelationsParams) ([]ProfileProfile, error) {
+	rows, err := q.db.Query(ctx, getSenderRelations, arg.SendProfile, arg.Public)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProfileProfile
+	for rows.Next() {
+		var i ProfileProfile
+		if err := rows.Scan(
+			&i.SendProfile,
+			&i.ReceiveProfile,
+			&i.Type,
+			&i.Created,
+			&i.Modified,
+			&i.Public,
+			&i.Blocked,
+			&i.Metadata,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getSenderRelationsByType = `-- name: GetSenderRelationsByType :many
+SELECT send_profile, receive_profile, type, created, modified, public, blocked, metadata FROM profile_profile WHERE send_profile = $1 AND type = $2 AND
+public = COALESCE($3, true) AND blocked = false
+`
+
+type GetSenderRelationsByTypeParams struct {
+	SendProfile int32
+	Type        string
+	Public      pgtype.Bool
+}
+
+func (q *Queries) GetSenderRelationsByType(ctx context.Context, arg GetSenderRelationsByTypeParams) ([]ProfileProfile, error) {
+	rows, err := q.db.Query(ctx, getSenderRelationsByType, arg.SendProfile, arg.Type, arg.Public)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProfileProfile
+	for rows.Next() {
+		var i ProfileProfile
+		if err := rows.Scan(
+			&i.SendProfile,
+			&i.ReceiveProfile,
+			&i.Type,
+			&i.Created,
+			&i.Modified,
+			&i.Public,
+			&i.Blocked,
+			&i.Metadata,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getSessionByHash = `-- name: GetSessionByHash :one
@@ -873,7 +843,7 @@ type ListAuthProfilesRow struct {
 	Handle    string
 	RoleID    int32
 	Privilege int32
-	IsPrimary pgtype.Bool
+	IsPrimary bool
 }
 
 func (q *Queries) ListAuthProfiles(ctx context.Context, accountID int32) ([]ListAuthProfilesRow, error) {
@@ -936,53 +906,6 @@ func (q *Queries) ListMedia(ctx context.Context) ([]Media, error) {
 			&i.Duration,
 			&i.Public,
 			&i.OwnerID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listProfiles = `-- name: ListProfiles :many
-SELECT id, username, handle, created, modified, profile_picture, bio, role_id, metadata
-FROM profile WHERE deleted IS NULL
-`
-
-type ListProfilesRow struct {
-	ID             int32
-	Username       string
-	Handle         string
-	Created        pgtype.Timestamptz
-	Modified       pgtype.Timestamptz
-	ProfilePicture pgtype.Text
-	Bio            pgtype.Text
-	RoleID         int32
-	Metadata       []byte
-}
-
-func (q *Queries) ListProfiles(ctx context.Context) ([]ListProfilesRow, error) {
-	rows, err := q.db.Query(ctx, listProfiles)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListProfilesRow
-	for rows.Next() {
-		var i ListProfilesRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Username,
-			&i.Handle,
-			&i.Created,
-			&i.Modified,
-			&i.ProfilePicture,
-			&i.Bio,
-			&i.RoleID,
-			&i.Metadata,
 		); err != nil {
 			return nil, err
 		}
@@ -1672,33 +1595,24 @@ UPDATE profile SET
     deleted = NULL,
     modified = Now()
 WHERE id = $1 AND deleted IS NOT NULL
-RETURNING id, username, handle, created, modified, profile_picture, bio, role_id, metadata
+RETURNING id, account_id, username, handle, created, modified, deleted, profile_picture, bio, role_id, is_primary, metadata
 `
 
-type RecoverProfileRow struct {
-	ID             int32
-	Username       string
-	Handle         string
-	Created        pgtype.Timestamptz
-	Modified       pgtype.Timestamptz
-	ProfilePicture pgtype.Text
-	Bio            pgtype.Text
-	RoleID         int32
-	Metadata       []byte
-}
-
-func (q *Queries) RecoverProfile(ctx context.Context, id int32) (RecoverProfileRow, error) {
+func (q *Queries) RecoverProfile(ctx context.Context, id int32) (Profile, error) {
 	row := q.db.QueryRow(ctx, recoverProfile, id)
-	var i RecoverProfileRow
+	var i Profile
 	err := row.Scan(
 		&i.ID,
+		&i.AccountID,
 		&i.Username,
 		&i.Handle,
 		&i.Created,
 		&i.Modified,
+		&i.Deleted,
 		&i.ProfilePicture,
 		&i.Bio,
 		&i.RoleID,
+		&i.IsPrimary,
 		&i.Metadata,
 	)
 	return i, err
@@ -1739,7 +1653,7 @@ UPDATE profile SET
     metadata = COALESCE($5, metadata),
     modified = Now()
 WHERE id = $1 AND deleted IS NULL
-RETURNING id, username, handle, created, modified, profile_picture, bio, role_id, metadata
+RETURNING id, account_id, username, handle, created, modified, deleted, profile_picture, bio, role_id, is_primary, metadata
 `
 
 type UpdateProfileParams struct {
@@ -1750,19 +1664,7 @@ type UpdateProfileParams struct {
 	Metadata       []byte
 }
 
-type UpdateProfileRow struct {
-	ID             int32
-	Username       string
-	Handle         string
-	Created        pgtype.Timestamptz
-	Modified       pgtype.Timestamptz
-	ProfilePicture pgtype.Text
-	Bio            pgtype.Text
-	RoleID         int32
-	Metadata       []byte
-}
-
-func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) (UpdateProfileRow, error) {
+func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) (Profile, error) {
 	row := q.db.QueryRow(ctx, updateProfile,
 		arg.ID,
 		arg.Username,
@@ -1770,61 +1672,33 @@ func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) (U
 		arg.Bio,
 		arg.Metadata,
 	)
-	var i UpdateProfileRow
+	var i Profile
 	err := row.Scan(
 		&i.ID,
+		&i.AccountID,
 		&i.Username,
 		&i.Handle,
 		&i.Created,
 		&i.Modified,
+		&i.Deleted,
 		&i.ProfilePicture,
 		&i.Bio,
 		&i.RoleID,
+		&i.IsPrimary,
 		&i.Metadata,
-	)
-	return i, err
-}
-
-const updateProfileCollectionOwned = `-- name: UpdateProfileCollectionOwned :one
-UPDATE profile_collection SET owned = $3
-WHERE profile_id = $1 AND collection_id = $2 RETURNING profile_id, collection_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission
-`
-
-type UpdateProfileCollectionOwnedParams struct {
-	ProfileID    int32
-	CollectionID int32
-	Owned        pgtype.Bool
-}
-
-func (q *Queries) UpdateProfileCollectionOwned(ctx context.Context, arg UpdateProfileCollectionOwnedParams) (ProfileCollection, error) {
-	row := q.db.QueryRow(ctx, updateProfileCollectionOwned, arg.ProfileID, arg.CollectionID, arg.Owned)
-	var i ProfileCollection
-	err := row.Scan(
-		&i.ProfileID,
-		&i.CollectionID,
-		&i.Owned,
-		&i.Created,
-		&i.Modified,
-		&i.Viewed,
-		&i.Progress,
-		&i.Like,
-		&i.Dislike,
-		&i.Favorite,
-		&i.Metadata,
-		&i.Permission,
 	)
 	return i, err
 }
 
 const updateProfileCollectionPermission = `-- name: UpdateProfileCollectionPermission :one
-UPDATE profile_collection SET permission = $3
-WHERE profile_id = $1 AND collection_id = $2 RETURNING profile_id, collection_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission
+UPDATE profile_collection SET permission = COALESCE($3, permission)
+WHERE profile_id = $1 AND collection_id = $2 RETURNING profile_id, collection_id, created, modified, viewed, progress, "like", dislike, favorite, public, permission, metadata
 `
 
 type UpdateProfileCollectionPermissionParams struct {
 	ProfileID    int32
 	CollectionID int32
-	Permission   pgtype.Text
+	Permission   pgtype.Int4
 }
 
 func (q *Queries) UpdateProfileCollectionPermission(ctx context.Context, arg UpdateProfileCollectionPermissionParams) (ProfileCollection, error) {
@@ -1833,7 +1707,6 @@ func (q *Queries) UpdateProfileCollectionPermission(ctx context.Context, arg Upd
 	err := row.Scan(
 		&i.ProfileID,
 		&i.CollectionID,
-		&i.Owned,
 		&i.Created,
 		&i.Modified,
 		&i.Viewed,
@@ -1841,28 +1714,127 @@ func (q *Queries) UpdateProfileCollectionPermission(ctx context.Context, arg Upd
 		&i.Like,
 		&i.Dislike,
 		&i.Favorite,
-		&i.Metadata,
+		&i.Public,
 		&i.Permission,
+		&i.Metadata,
 	)
 	return i, err
 }
 
-const updateProfileConnection = `-- name: UpdateProfileConnection :one
-UPDATE profile_profile SET
-    type = $3, modified = NOW(),
-    metadata = COALESCE($4, metadata)
-WHERE send_profile = $1 AND receive_profile = $2 RETURNING send_profile, receive_profile, type, created, modified, metadata
+const updateProfileHandle = `-- name: UpdateProfileHandle :one
+UPDATE profile SET
+    handle = COALESCE($2, handle),
+    modified = Now()
+WHERE id = $1 AND deleted IS NULL
+RETURNING id, account_id, username, handle, created, modified, deleted, profile_picture, bio, role_id, is_primary, metadata
 `
 
-type UpdateProfileConnectionParams struct {
+type UpdateProfileHandleParams struct {
+	ID     int32
+	Handle pgtype.Text
+}
+
+func (q *Queries) UpdateProfileHandle(ctx context.Context, arg UpdateProfileHandleParams) (Profile, error) {
+	row := q.db.QueryRow(ctx, updateProfileHandle, arg.ID, arg.Handle)
+	var i Profile
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.Username,
+		&i.Handle,
+		&i.Created,
+		&i.Modified,
+		&i.Deleted,
+		&i.ProfilePicture,
+		&i.Bio,
+		&i.RoleID,
+		&i.IsPrimary,
+		&i.Metadata,
+	)
+	return i, err
+}
+
+const updateProfileMediaPermission = `-- name: UpdateProfileMediaPermission :one
+UPDATE profile_media SET permission = COALESCE($3, permission)
+WHERE profile_id = $1 AND media_id = $2 RETURNING profile_id, media_id, created, modified, viewed, progress, "like", dislike, favorite, public, permission, metadata
+`
+
+type UpdateProfileMediaPermissionParams struct {
+	ProfileID  int32
+	MediaID    int32
+	Permission pgtype.Int4
+}
+
+func (q *Queries) UpdateProfileMediaPermission(ctx context.Context, arg UpdateProfileMediaPermissionParams) (ProfileMedia, error) {
+	row := q.db.QueryRow(ctx, updateProfileMediaPermission, arg.ProfileID, arg.MediaID, arg.Permission)
+	var i ProfileMedia
+	err := row.Scan(
+		&i.ProfileID,
+		&i.MediaID,
+		&i.Created,
+		&i.Modified,
+		&i.Viewed,
+		&i.Progress,
+		&i.Like,
+		&i.Dislike,
+		&i.Favorite,
+		&i.Public,
+		&i.Permission,
+		&i.Metadata,
+	)
+	return i, err
+}
+
+const updateProfileRole = `-- name: UpdateProfileRole :one
+UPDATE profile SET
+    role_id = COALESCE($2, role_id),
+    modified = Now()
+WHERE id = $1 AND deleted IS NULL
+RETURNING id, account_id, username, handle, created, modified, deleted, profile_picture, bio, role_id, is_primary, metadata
+`
+
+type UpdateProfileRoleParams struct {
+	ID     int32
+	RoleID pgtype.Int4
+}
+
+func (q *Queries) UpdateProfileRole(ctx context.Context, arg UpdateProfileRoleParams) (Profile, error) {
+	row := q.db.QueryRow(ctx, updateProfileRole, arg.ID, arg.RoleID)
+	var i Profile
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.Username,
+		&i.Handle,
+		&i.Created,
+		&i.Modified,
+		&i.Deleted,
+		&i.ProfilePicture,
+		&i.Bio,
+		&i.RoleID,
+		&i.IsPrimary,
+		&i.Metadata,
+	)
+	return i, err
+}
+
+const updateRelation = `-- name: UpdateRelation :one
+UPDATE profile_profile SET
+    modified = NOW(),
+    type = COALESCE($3, type),
+    metadata = COALESCE($4, metadata)
+WHERE send_profile = $1 AND receive_profile = $2 RETURNING send_profile, receive_profile, type, created, modified, public, blocked, metadata
+`
+
+type UpdateRelationParams struct {
 	SendProfile    int32
 	ReceiveProfile int32
-	Type           string
+	Type           pgtype.Text
 	Metadata       []byte
 }
 
-func (q *Queries) UpdateProfileConnection(ctx context.Context, arg UpdateProfileConnectionParams) (ProfileProfile, error) {
-	row := q.db.QueryRow(ctx, updateProfileConnection,
+func (q *Queries) UpdateRelation(ctx context.Context, arg UpdateRelationParams) (ProfileProfile, error) {
+	row := q.db.QueryRow(ctx, updateRelation,
 		arg.SendProfile,
 		arg.ReceiveProfile,
 		arg.Type,
@@ -1875,152 +1847,37 @@ func (q *Queries) UpdateProfileConnection(ctx context.Context, arg UpdateProfile
 		&i.Type,
 		&i.Created,
 		&i.Modified,
+		&i.Public,
+		&i.Blocked,
 		&i.Metadata,
 	)
 	return i, err
 }
 
-const updateProfileHandle = `-- name: UpdateProfileHandle :one
-UPDATE profile SET
-    handle = COALESCE($2, handle),
-    modified = Now()
-WHERE id = $1 AND deleted IS NULL
-RETURNING id, username, handle, created, modified, profile_picture, bio, role_id, metadata
+const updateRelationBlockStatus = `-- name: UpdateRelationBlockStatus :one
+UPDATE profile_profile SET
+    modified = NOW(),
+    blocked = COALESCE($3, blocked)
+WHERE send_profile = $1 AND receive_profile = $2 RETURNING send_profile, receive_profile, type, created, modified, public, blocked, metadata
 `
 
-type UpdateProfileHandleParams struct {
-	ID     int32
-	Handle pgtype.Text
+type UpdateRelationBlockStatusParams struct {
+	SendProfile    int32
+	ReceiveProfile int32
+	Blocked        pgtype.Bool
 }
 
-type UpdateProfileHandleRow struct {
-	ID             int32
-	Username       string
-	Handle         string
-	Created        pgtype.Timestamptz
-	Modified       pgtype.Timestamptz
-	ProfilePicture pgtype.Text
-	Bio            pgtype.Text
-	RoleID         int32
-	Metadata       []byte
-}
-
-func (q *Queries) UpdateProfileHandle(ctx context.Context, arg UpdateProfileHandleParams) (UpdateProfileHandleRow, error) {
-	row := q.db.QueryRow(ctx, updateProfileHandle, arg.ID, arg.Handle)
-	var i UpdateProfileHandleRow
+func (q *Queries) UpdateRelationBlockStatus(ctx context.Context, arg UpdateRelationBlockStatusParams) (ProfileProfile, error) {
+	row := q.db.QueryRow(ctx, updateRelationBlockStatus, arg.SendProfile, arg.ReceiveProfile, arg.Blocked)
+	var i ProfileProfile
 	err := row.Scan(
-		&i.ID,
-		&i.Username,
-		&i.Handle,
+		&i.SendProfile,
+		&i.ReceiveProfile,
+		&i.Type,
 		&i.Created,
 		&i.Modified,
-		&i.ProfilePicture,
-		&i.Bio,
-		&i.RoleID,
-		&i.Metadata,
-	)
-	return i, err
-}
-
-const updateProfileMediaOwned = `-- name: UpdateProfileMediaOwned :one
-UPDATE profile_media SET owned = $3
-WHERE profile_id = $1 AND media_id = $2 RETURNING profile_id, media_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission
-`
-
-type UpdateProfileMediaOwnedParams struct {
-	ProfileID int32
-	MediaID   int32
-	Owned     pgtype.Bool
-}
-
-func (q *Queries) UpdateProfileMediaOwned(ctx context.Context, arg UpdateProfileMediaOwnedParams) (ProfileMedia, error) {
-	row := q.db.QueryRow(ctx, updateProfileMediaOwned, arg.ProfileID, arg.MediaID, arg.Owned)
-	var i ProfileMedia
-	err := row.Scan(
-		&i.ProfileID,
-		&i.MediaID,
-		&i.Owned,
-		&i.Created,
-		&i.Modified,
-		&i.Viewed,
-		&i.Progress,
-		&i.Like,
-		&i.Dislike,
-		&i.Favorite,
-		&i.Metadata,
-		&i.Permission,
-	)
-	return i, err
-}
-
-const updateProfileMediaPermission = `-- name: UpdateProfileMediaPermission :one
-UPDATE profile_media SET permission = $3
-WHERE profile_id = $1 AND media_id = $2 RETURNING profile_id, media_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission
-`
-
-type UpdateProfileMediaPermissionParams struct {
-	ProfileID  int32
-	MediaID    int32
-	Permission pgtype.Text
-}
-
-func (q *Queries) UpdateProfileMediaPermission(ctx context.Context, arg UpdateProfileMediaPermissionParams) (ProfileMedia, error) {
-	row := q.db.QueryRow(ctx, updateProfileMediaPermission, arg.ProfileID, arg.MediaID, arg.Permission)
-	var i ProfileMedia
-	err := row.Scan(
-		&i.ProfileID,
-		&i.MediaID,
-		&i.Owned,
-		&i.Created,
-		&i.Modified,
-		&i.Viewed,
-		&i.Progress,
-		&i.Like,
-		&i.Dislike,
-		&i.Favorite,
-		&i.Metadata,
-		&i.Permission,
-	)
-	return i, err
-}
-
-const updateProfileRole = `-- name: UpdateProfileRole :one
-UPDATE profile SET
-    role_id = COALESCE($2, role_id),
-    modified = Now()
-WHERE id = $1 AND deleted IS NULL
-RETURNING id, username, handle, created, modified, profile_picture, bio, role_id, metadata
-`
-
-type UpdateProfileRoleParams struct {
-	ID     int32
-	RoleID pgtype.Int4
-}
-
-type UpdateProfileRoleRow struct {
-	ID             int32
-	Username       string
-	Handle         string
-	Created        pgtype.Timestamptz
-	Modified       pgtype.Timestamptz
-	ProfilePicture pgtype.Text
-	Bio            pgtype.Text
-	RoleID         int32
-	Metadata       []byte
-}
-
-func (q *Queries) UpdateProfileRole(ctx context.Context, arg UpdateProfileRoleParams) (UpdateProfileRoleRow, error) {
-	row := q.db.QueryRow(ctx, updateProfileRole, arg.ID, arg.RoleID)
-	var i UpdateProfileRoleRow
-	err := row.Scan(
-		&i.ID,
-		&i.Username,
-		&i.Handle,
-		&i.Created,
-		&i.Modified,
-		&i.ProfilePicture,
-		&i.Bio,
-		&i.RoleID,
+		&i.Public,
+		&i.Blocked,
 		&i.Metadata,
 	)
 	return i, err
@@ -2083,11 +1940,16 @@ func (q *Queries) UpdateRolePrivilege(ctx context.Context, arg UpdateRolePrivile
 const upsertProfileCollectionState = `-- name: UpsertProfileCollectionState :one
 INSERT INTO profile_collection (
     profile_id, collection_id, modified,
-    viewed, progress, "like", "dislike", favorite, metadata
+    viewed,
+    progress,
+    "like",
+    "dislike",
+    favorite,
+    metadata
 ) VALUES (
     $1, $2, NOW(),
     COALESCE($3, false),
-    COALESCE($4, 0),
+    COALESCE($4, 0.0),
     COALESCE($5, false),
     COALESCE($6, false),
     COALESCE($7, false),
@@ -2101,7 +1963,7 @@ ON CONFLICT (profile_id, collection_id) DO UPDATE SET
     "dislike" = COALESCE($6, profile_collection."dislike"),
     favorite = COALESCE($7, profile_collection.favorite),
     metadata = COALESCE($8, profile_collection.metadata)
-RETURNING profile_id, collection_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission
+RETURNING profile_id, collection_id, created, modified, viewed, progress, "like", dislike, favorite, public, permission, metadata
 `
 
 type UpsertProfileCollectionStateParams struct {
@@ -2130,7 +1992,6 @@ func (q *Queries) UpsertProfileCollectionState(ctx context.Context, arg UpsertPr
 	err := row.Scan(
 		&i.ProfileID,
 		&i.CollectionID,
-		&i.Owned,
 		&i.Created,
 		&i.Modified,
 		&i.Viewed,
@@ -2138,8 +1999,9 @@ func (q *Queries) UpsertProfileCollectionState(ctx context.Context, arg UpsertPr
 		&i.Like,
 		&i.Dislike,
 		&i.Favorite,
-		&i.Metadata,
+		&i.Public,
 		&i.Permission,
+		&i.Metadata,
 	)
 	return i, err
 }
@@ -2165,7 +2027,7 @@ ON CONFLICT (profile_id, media_id) DO UPDATE SET
     "dislike" = COALESCE($6, profile_media."dislike"),
     favorite = COALESCE($7, profile_media.favorite),
     metadata = COALESCE($8, profile_media.metadata)
-RETURNING profile_id, media_id, owned, created, modified, viewed, progress, "like", dislike, favorite, metadata, permission
+RETURNING profile_id, media_id, created, modified, viewed, progress, "like", dislike, favorite, public, permission, metadata
 `
 
 type UpsertProfileMediaStateParams struct {
@@ -2194,7 +2056,6 @@ func (q *Queries) UpsertProfileMediaState(ctx context.Context, arg UpsertProfile
 	err := row.Scan(
 		&i.ProfileID,
 		&i.MediaID,
-		&i.Owned,
 		&i.Created,
 		&i.Modified,
 		&i.Viewed,
@@ -2202,8 +2063,9 @@ func (q *Queries) UpsertProfileMediaState(ctx context.Context, arg UpsertProfile
 		&i.Like,
 		&i.Dislike,
 		&i.Favorite,
-		&i.Metadata,
+		&i.Public,
 		&i.Permission,
+		&i.Metadata,
 	)
 	return i, err
 }

@@ -87,7 +87,7 @@ type Collection struct {
 	Metadata    []byte
 	ThumbPath   pgtype.Text
 	ThumbUrl    pgtype.Text
-	Public      pgtype.Bool
+	Public      bool
 	OwnerID     pgtype.Int4
 }
 
@@ -95,6 +95,8 @@ type CollectionMedia struct {
 	CollectionID int32
 	MediaID      int32
 	Type         string
+	Public       bool
+	OwnerID      pgtype.Int4
 }
 
 type Comment struct {
@@ -133,7 +135,7 @@ type Media struct {
 	Metadata    []byte
 	FileType    pgtype.Text
 	Duration    pgtype.Float8
-	Public      pgtype.Bool
+	Public      bool
 	OwnerID     pgtype.Int4
 }
 
@@ -164,41 +166,41 @@ type Profile struct {
 	Created        pgtype.Timestamptz
 	Modified       pgtype.Timestamptz
 	Deleted        pgtype.Timestamptz
-	ProfilePicture pgtype.Text
-	Bio            pgtype.Text
+	ProfilePicture string
+	Bio            string
 	RoleID         int32
-	IsPrimary      pgtype.Bool
+	IsPrimary      bool
 	Metadata       []byte
 }
 
 type ProfileCollection struct {
 	ProfileID    int32
 	CollectionID int32
-	Owned        pgtype.Bool
 	Created      pgtype.Timestamptz
 	Modified     pgtype.Timestamptz
-	Viewed       pgtype.Int4
-	Progress     pgtype.Float8
-	Like         pgtype.Bool
-	Dislike      pgtype.Bool
-	Favorite     pgtype.Bool
+	Viewed       int32
+	Progress     float64
+	Like         bool
+	Dislike      bool
+	Favorite     bool
+	Public       bool
+	Permission   int32
 	Metadata     []byte
-	Permission   pgtype.Text
 }
 
 type ProfileMedia struct {
 	ProfileID  int32
 	MediaID    int32
-	Owned      pgtype.Bool
 	Created    pgtype.Timestamptz
 	Modified   pgtype.Timestamptz
-	Viewed     pgtype.Int4
-	Progress   pgtype.Float8
-	Like       pgtype.Bool
-	Dislike    pgtype.Bool
-	Favorite   pgtype.Bool
+	Viewed     int32
+	Progress   float64
+	Like       bool
+	Dislike    bool
+	Favorite   bool
+	Public     bool
+	Permission int32
 	Metadata   []byte
-	Permission pgtype.Text
 }
 
 type ProfileProfile struct {
@@ -207,6 +209,8 @@ type ProfileProfile struct {
 	Type           string
 	Created        pgtype.Timestamptz
 	Modified       pgtype.Timestamptz
+	Public         bool
+	Blocked        bool
 	Metadata       []byte
 }
 
