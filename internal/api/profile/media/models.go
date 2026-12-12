@@ -1,7 +1,7 @@
 package media
 
 import (
-	"Oasis-Go/internal/postgres_db"
+	"Oasis-Go/internal/oasis_db"
 	"Oasis-Go/internal/util"
 	"encoding/json"
 	"time"
@@ -54,7 +54,7 @@ type MediaStateParameters struct {
 	Metadata   json.RawMessage    `json:"metadata"`
 }
 
-func ToMediaState(dbm *postgres_db.ProfileMedia) MediaState {
+func ToMediaState(dbm *oasis_db.ProfileMedia) MediaState {
 	return MediaState{
 		ProfileID:  dbm.ProfileID,
 		MediaID:    dbm.MediaID,

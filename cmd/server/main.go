@@ -1,13 +1,13 @@
 package main
 
 import (
-	"Oasis-Go/config"
 	"Oasis-Go/internal/api"
 	"Oasis-Go/internal/api/auth"
 	"Oasis-Go/internal/api/profile"
 	"Oasis-Go/internal/api/role"
 	"Oasis-Go/internal/bootstraps"
-	"Oasis-Go/internal/postgres_db"
+	"Oasis-Go/internal/config"
+	"Oasis-Go/internal/oasis_db"
 	"context"
 	"fmt"
 	"log"
@@ -24,7 +24,7 @@ func main() {
 
 	// DB Connection
 	ctx := context.Background()
-	connStr := "postgres://postgres:1111@db:5432/postgres?sslmode=disable"
+	connStr := "postgres://postgres:1111@oasis-postgres:5432/oasis-postgres?sslmode=disable"
 
 	db, err := pgxpool.New(ctx, connStr)
 	if err != nil {
@@ -40,7 +40,7 @@ func main() {
 	fmt.Println("Successfully connected to database!\n")
 
 	// SQLC Queries
-	queries := postgres_db.New(db)
+	queries := oasis_db.New(db)
 
 	// Config
 	configManager, err := config.NewConfigManager("././config.json")

@@ -4,6 +4,14 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
+const (
+	argonMemory     = 64 * 1024
+	argonIterations = 3
+	argonThreads    = 4
+	argonKeyLen     = 32
+	saltLen         = 16
+)
+
 func GeneratePassword(password string) (string, error) {
 	bytes, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {

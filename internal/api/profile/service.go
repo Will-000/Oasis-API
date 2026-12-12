@@ -1,19 +1,19 @@
 package profile
 
 import (
-	"Oasis-Go/config"
 	"Oasis-Go/internal/api/auth"
-	"Oasis-Go/internal/postgres_db"
+	"Oasis-Go/internal/config"
+	"Oasis-Go/internal/oasis_db"
 	"context"
 	"errors"
 )
 
 type Service struct {
-	queries *postgres_db.Queries
+	queries *oasis_db.Queries
 	cm      *config.ConfigManager
 }
 
-func NewService(q *postgres_db.Queries, cm *config.ConfigManager) *Service {
+func NewService(q *oasis_db.Queries, cm *config.ConfigManager) *Service {
 	return &Service{queries: q, cm: cm}
 }
 
@@ -44,7 +44,7 @@ func (s *Service) Update(ctx context.Context, params ProfileParameters, claims a
 		return nil, errors.New("Unauthorized")
 	}
 
-	rst, err := s.queries.UpdateProfile(ctx, postgres_db.UpdateProfileParams{
+	rst, err := s.queries.UpdateProfile(ctx, oasis_db.UpdateProfileParams{
 		ID:             params.ID.Int32,
 		Username:       params.Username,
 		ProfilePicture: params.ProfilePicture,
@@ -69,7 +69,7 @@ func (s *Service) UpdateHandle(ctx context.Context, params ProfileParameters, cl
 	}
 
 	rst, err := s.queries.UpdateProfileHandle(ctx,
-		postgres_db.UpdateProfileHandleParams{
+		oasis_db.UpdateProfileHandleParams{
 			ID:     params.RoleID.Int32,
 			Handle: params.Handle,
 		},
@@ -156,7 +156,7 @@ func (s *Service) UpdateRole(ctx context.Context, params ProfileParameters, clai
 	}
 
 	rst, err := s.queries.UpdateProfileRole(ctx,
-		postgres_db.UpdateProfileRoleParams{
+		oasis_db.UpdateProfileRoleParams{
 			ID:     params.ID.Int32,
 			RoleID: params.RoleID,
 		},

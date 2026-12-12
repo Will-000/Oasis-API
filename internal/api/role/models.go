@@ -1,8 +1,8 @@
 package role
 
 import (
-	"Oasis-Go/config"
-	"Oasis-Go/internal/postgres_db"
+	"Oasis-Go/internal/config"
+	"Oasis-Go/internal/oasis_db"
 	"Oasis-Go/internal/util"
 	"encoding/json"
 	"net/url"
@@ -20,7 +20,7 @@ type Role struct {
 	Metadata  json.RawMessage `json:"metadata"`
 }
 
-func ToRole(dbm *postgres_db.Role) Role {
+func ToRole(dbm *oasis_db.Role) Role {
 	return Role{
 		ID:        dbm.ID,
 		Name:      dbm.Name,

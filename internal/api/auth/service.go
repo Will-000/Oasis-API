@@ -1,8 +1,8 @@
 package auth
 
 import (
-	"Oasis-Go/config"
-	"Oasis-Go/internal/postgres_db"
+	"Oasis-Go/internal/config"
+	"Oasis-Go/internal/oasis_db"
 	"Oasis-Go/internal/util"
 	"context"
 	"crypto/rand"
@@ -14,12 +14,12 @@ import (
 )
 
 type Service struct {
-	queries    *postgres_db.Queries
+	queries    *oasis_db.Queries
 	jwtManager *JWTManager
 	cm         *config.ConfigManager
 }
 
-func NewService(q *postgres_db.Queries, jwtSecret *JWTManager, cm *config.ConfigManager) *Service {
+func NewService(q *oasis_db.Queries, jwtSecret *JWTManager, cm *config.ConfigManager) *Service {
 	return &Service{
 		queries:    q,
 		jwtManager: jwtSecret,
@@ -94,7 +94,7 @@ func (s *Service) Login(ctx context.Context, req LoginRequest, existingRawToken 
 		oldHashBytes := sha256.Sum256([]byte(existingRawToken))
 		oldHashToken := hex.EncodeToString(oldHashBytes[:])
 
-		err := s.queries.UpdateExistingSession(ctx, postgres_db.UpdateExistingSessionParams{
+		err := s.queries.UpdateExistingSession(ctx, oasis_db.UpdateExistingSessionParams{
 			HashToken:   hashToken,
 			Expires:     util.ToPgTimestamptz(&expires),
 			UserAgent:   util.ToPgText(&req.UserAgent),
@@ -106,7 +106,7 @@ func (s *Service) Login(ctx context.Context, req LoginRequest, existingRawToken 
 	}
 
 	if !sessionUpdated {
-		err = s.queries.CreateSession(ctx, postgres_db.CreateSessionParams{
+		err = s.queries.CreateSession(ctx, oasis_db.CreateSessionParams{
 			AccountID: loginDetails.ID,
 			HashToken: hashToken,
 			UserAgent: util.ToPgText(&req.UserAgent),
@@ -182,7 +182,7 @@ func (s *Service) RefreshToken(ctx context.Context, refreshToken string, profile
 		return "", errors.New("invalid session")
 	}
 
-	profile, err := s.queries.GetAuthProfile(ctx, postgres_db.GetAuthProfileParams{
+	profile, err := s.queries.GetAuthProfile(ctx, oasis_db.GetAuthProfileParams{
 		ID:        profileToken.ProfileID,
 		AccountID: session.AccountID,
 	})

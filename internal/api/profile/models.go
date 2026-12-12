@@ -1,7 +1,7 @@
 package profile
 
 import (
-	"Oasis-Go/internal/postgres_db"
+	"Oasis-Go/internal/oasis_db"
 	"Oasis-Go/internal/util"
 	"encoding/json"
 	"time"
@@ -20,6 +20,21 @@ type Profile struct {
 	Bio            string          `json:"bio"`
 	RoleID         int32           `json:"role_id"`
 	Metadata       json.RawMessage `json:"metadata"`
+}
+
+func ToProfile(dmb *oasis_db.Profile) Profile {
+	return Profile{
+		ID:             dmb.ID,
+		Username:       dmb.Username,
+		Handle:         dmb.Handle,
+		Created:        dmb.Created.Time,
+		Modified:       dmb.Modified.Time,
+		Deleted:        &dmb.Deleted.Time,
+		ProfilePicture: dmb.ProfilePicture,
+		Bio:            dmb.Bio,
+		RoleID:         dmb.RoleID,
+		Metadata:       dmb.Metadata,
+	}
 }
 
 type ProfileRequest struct {
@@ -46,21 +61,6 @@ type ProfileParameters struct {
 	Bio            pgtype.Text        `json:"bio"`
 	RoleID         pgtype.Int4        `json:"role_id"`
 	Metadata       json.RawMessage    `json:"metadata"`
-}
-
-func ToProfile(dmb *postgres_db.Profile) Profile {
-	return Profile{
-		ID:             dmb.ID,
-		Username:       dmb.Username,
-		Handle:         dmb.Handle,
-		Created:        dmb.Created.Time,
-		Modified:       dmb.Modified.Time,
-		Deleted:        &dmb.Deleted.Time,
-		ProfilePicture: dmb.ProfilePicture,
-		Bio:            dmb.Bio,
-		RoleID:         dmb.RoleID,
-		Metadata:       dmb.Metadata,
-	}
 }
 
 func ToProfileParameters(req *ProfileRequest) ProfileParameters {

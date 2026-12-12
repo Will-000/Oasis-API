@@ -1,7 +1,7 @@
 package util
 
 import (
-	"Oasis-Go/config"
+	"Oasis-Go/internal/config"
 	"strings"
 	"time"
 

@@ -1,19 +1,19 @@
 package collections
 
 import (
-	"Oasis-Go/config"
 	"Oasis-Go/internal/api/auth"
-	"Oasis-Go/internal/postgres_db"
+	"Oasis-Go/internal/config"
+	"Oasis-Go/internal/oasis_db"
 	"context"
 	"errors"
 )
 
 type Service struct {
-	queries *postgres_db.Queries
+	queries *oasis_db.Queries
 	cm      *config.ConfigManager
 }
 
-func NewService(q *postgres_db.Queries, cm *config.ConfigManager) *Service {
+func NewService(q *oasis_db.Queries, cm *config.ConfigManager) *Service {
 	return &Service{queries: q, cm: cm}
 }
 
@@ -27,7 +27,7 @@ func (s *Service) Create(ctx context.Context, params CollectionStateParameters, 
 		return nil, errors.New("Unauthorized")
 	}
 
-	rst, err := s.queries.CreateProfileCollectionStateBasic(ctx, postgres_db.CreateProfileCollectionStateBasicParams{
+	rst, err := s.queries.CreateProfileCollectionStateBasic(ctx, oasis_db.CreateProfileCollectionStateBasicParams{
 		ProfileID:    params.ProfileID.Int32,
 		CollectionID: params.CollectionID.Int32,
 		Viewed:       params.Viewed,
@@ -50,7 +50,7 @@ func (s *Service) Get(ctx context.Context, params CollectionStateParameters, cla
 		return nil, errors.New("Missing profile_id and collection_id")
 	}
 
-	rst, err := s.queries.GetProfileCollectionState(ctx, postgres_db.GetProfileCollectionStateParams{
+	rst, err := s.queries.GetProfileCollectionState(ctx, oasis_db.GetProfileCollectionStateParams{
 		ProfileID:    params.ProfileID.Int32,
 		CollectionID: params.CollectionID.Int32,
 	})
@@ -75,7 +75,7 @@ func (s *Service) Upsert(ctx context.Context, params CollectionStateParameters, 
 		return nil, errors.New("Unauthorized")
 	}
 
-	rst, err := s.queries.UpsertProfileCollectionState(ctx, postgres_db.UpsertProfileCollectionStateParams{
+	rst, err := s.queries.UpsertProfileCollectionState(ctx, oasis_db.UpsertProfileCollectionStateParams{
 		ProfileID:    params.ProfileID.Int32,
 		CollectionID: params.CollectionID.Int32,
 		Viewed:       params.Viewed,
@@ -104,7 +104,7 @@ func (s *Service) UpdatePermission(ctx context.Context, params CollectionStatePa
 
 	// Add check for permission
 
-	rst, err := s.queries.UpdateProfileCollectionPermission(ctx, postgres_db.UpdateProfileCollectionPermissionParams{
+	rst, err := s.queries.UpdateProfileCollectionPermission(ctx, oasis_db.UpdateProfileCollectionPermissionParams{
 		ProfileID:    params.ProfileID.Int32,
 		CollectionID: params.CollectionID.Int32,
 		Permission:   params.Permission,
@@ -126,7 +126,7 @@ func (s *Service) Delete(ctx context.Context, params CollectionStateParameters, 
 		return errors.New("Unauthorized")
 	}
 
-	err := s.queries.DeleteProfileCollectionState(ctx, postgres_db.DeleteProfileCollectionStateParams{
+	err := s.queries.DeleteProfileCollectionState(ctx, oasis_db.DeleteProfileCollectionStateParams{
 		ProfileID:    params.ProfileID.Int32,
 		CollectionID: params.CollectionID.Int32,
 	})

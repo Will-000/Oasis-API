@@ -1,7 +1,7 @@
 package relationships
 
 import (
-	"Oasis-Go/internal/postgres_db"
+	"Oasis-Go/internal/oasis_db"
 	"Oasis-Go/internal/util"
 	"encoding/json"
 	"time"
@@ -42,7 +42,7 @@ type RelationshipParameters struct {
 	Metadata   json.RawMessage    `json:"metadata"`
 }
 
-func ToRelation(dbm *postgres_db.ProfileProfile) Relationship {
+func ToRelation(dbm *oasis_db.ProfileProfile) Relationship {
 	return Relationship{
 		SenderID:   dbm.SendProfile,
 		ReceiverID: dbm.ReceiveProfile,

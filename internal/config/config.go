@@ -36,10 +36,19 @@ type PaginatedDefaults struct {
 	Role QueryValues `json:"Role"`
 }
 
+type Argon2idParams struct {
+	ArgonMemory     int32
+	ArgonIterations int32
+	ArgonThreads    int32
+	ArgonKeyLen     int32
+	SaltLen         int32
+}
+
 type Config struct {
 	Bootstrap        Bootstraps        `json:"Bootstraps"`
 	Privilege        Privileges        `json:"Privileges"`
 	Permission       Permissions       `json:"Permissions"`
 	Token            Tokens            `json:"Tokens"`
 	PaginatedDefault PaginatedDefaults `json:"Paginated_Defaults"`
+	ArgonParams      Argon2idParams    `json:"Argon_Params"`
 }

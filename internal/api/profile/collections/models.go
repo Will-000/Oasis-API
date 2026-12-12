@@ -1,7 +1,7 @@
 package collections
 
 import (
-	"Oasis-Go/internal/postgres_db"
+	"Oasis-Go/internal/oasis_db"
 	"Oasis-Go/internal/util"
 	"encoding/json"
 	"time"
@@ -54,7 +54,7 @@ type CollectionStateParameters struct {
 	Metadata     json.RawMessage    `json:"metadata"`
 }
 
-func ToCollectionState(dbm *postgres_db.ProfileCollection) CollectionState {
+func ToCollectionState(dbm *oasis_db.ProfileCollection) CollectionState {
 	return CollectionState{
 		ProfileID:    dbm.ProfileID,
 		CollectionID: dbm.CollectionID,

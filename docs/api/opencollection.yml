@@ -1,7 +1,7 @@
 opencollection: 1.0.0
 
 info:
-  name: Oasis-API
+  name: docs/api
 config:
   proxy:
     inherit: true

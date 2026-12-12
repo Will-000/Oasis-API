@@ -1,9 +1,9 @@
 package role
 
 import (
-	"Oasis-Go/config"
 	"Oasis-Go/internal/api/auth"
-	"Oasis-Go/internal/postgres_db"
+	"Oasis-Go/internal/config"
+	"Oasis-Go/internal/oasis_db"
 	"context"
 	"errors"
 
@@ -11,11 +11,11 @@ import (
 )
 
 type Service struct {
-	queries *postgres_db.Queries
+	queries *oasis_db.Queries
 	cm      *config.ConfigManager
 }
 
-func NewService(q *postgres_db.Queries, cm *config.ConfigManager) *Service {
+func NewService(q *oasis_db.Queries, cm *config.ConfigManager) *Service {
 	return &Service{queries: q, cm: cm}
 }
 
@@ -63,7 +63,7 @@ func (s *Service) ListFiltered(ctx context.Context, params RoleQueryParameters) 
 		ModifiedMax:  params.MaxModified,
 	}
 
-	var rsts []postgres_db.Role
+	var rsts []oasis_db.Role
 	var err error
 
 	type Sort struct {
@@ -78,37 +78,37 @@ func (s *Service) ListFiltered(ctx context.Context, params RoleQueryParameters) 
 
 	switch sort {
 	case Sort{Field: "id", Direction: "asc"}:
-		rsts, err = s.queries.ListRolesIDASC(ctx, postgres_db.ListRolesIDASCParams(filterParams))
+		rsts, err = s.queries.ListRolesIDASC(ctx, oasis_db.ListRolesIDASCParams(filterParams))
 
 	case Sort{Field: "id", Direction: "desc"}:
-		rsts, err = s.queries.ListRolesIDDESC(ctx, postgres_db.ListRolesIDDESCParams(filterParams))
+		rsts, err = s.queries.ListRolesIDDESC(ctx, oasis_db.ListRolesIDDESCParams(filterParams))
 
 	case Sort{Field: "name", Direction: "asc"}:
-		rsts, err = s.queries.ListRolesNameASC(ctx, postgres_db.ListRolesNameASCParams(filterParams))
+		rsts, err = s.queries.ListRolesNameASC(ctx, oasis_db.ListRolesNameASCParams(filterParams))
 
 	case Sort{Field: "name", Direction: "desc"}:
-		rsts, err = s.queries.ListRolesNameDESC(ctx, postgres_db.ListRolesNameDESCParams(filterParams))
+		rsts, err = s.queries.ListRolesNameDESC(ctx, oasis_db.ListRolesNameDESCParams(filterParams))
 
 	case Sort{Field: "privilege", Direction: "asc"}:
-		rsts, err = s.queries.ListRolesPrivilegeASC(ctx, postgres_db.ListRolesPrivilegeASCParams(filterParams))
+		rsts, err = s.queries.ListRolesPrivilegeASC(ctx, oasis_db.ListRolesPrivilegeASCParams(filterParams))
 
 	case Sort{Field: "privilege", Direction: "desc"}:
-		rsts, err = s.queries.ListRolesPrivilegeDESC(ctx, postgres_db.ListRolesPrivilegeDESCParams(filterParams))
+		rsts, err = s.queries.ListRolesPrivilegeDESC(ctx, oasis_db.ListRolesPrivilegeDESCParams(filterParams))
 
 	case Sort{Field: "created", Direction: "asc"}:
-		rsts, err = s.queries.ListRolesCreatedASC(ctx, postgres_db.ListRolesCreatedASCParams(filterParams))
+		rsts, err = s.queries.ListRolesCreatedASC(ctx, oasis_db.ListRolesCreatedASCParams(filterParams))
 
 	case Sort{Field: "created", Direction: "desc"}:
-		rsts, err = s.queries.ListRolesCreatedDESC(ctx, postgres_db.ListRolesCreatedDESCParams(filterParams))
+		rsts, err = s.queries.ListRolesCreatedDESC(ctx, oasis_db.ListRolesCreatedDESCParams(filterParams))
 
 	case Sort{Field: "modified", Direction: "asc"}:
-		rsts, err = s.queries.ListRolesModifiedASC(ctx, postgres_db.ListRolesModifiedASCParams(filterParams))
+		rsts, err = s.queries.ListRolesModifiedASC(ctx, oasis_db.ListRolesModifiedASCParams(filterParams))
 
 	case Sort{Field: "modified", Direction: "desc"}:
-		rsts, err = s.queries.ListRolesModifiedDESC(ctx, postgres_db.ListRolesModifiedDESCParams(filterParams))
+		rsts, err = s.queries.ListRolesModifiedDESC(ctx, oasis_db.ListRolesModifiedDESCParams(filterParams))
 
 	default:
-		rsts, err = s.queries.ListRolesIDASC(ctx, postgres_db.ListRolesIDASCParams(filterParams))
+		rsts, err = s.queries.ListRolesIDASC(ctx, oasis_db.ListRolesIDASCParams(filterParams))
 	}
 	if err != nil {
 		return nil, err
@@ -134,17 +134,17 @@ func (s *Service) Create(ctx context.Context, params RoleParameters, claims auth
 		return nil, errors.New("Unauthorized")
 	}
 
-	var rst postgres_db.Role
+	var rst oasis_db.Role
 	var err error
 
 	if params.Metadata != nil {
-		rst, err = s.queries.CreateRole(ctx, postgres_db.CreateRoleParams{
+		rst, err = s.queries.CreateRole(ctx, oasis_db.CreateRoleParams{
 			Name:      params.Name.String,
 			Privilege: params.Privilege,
 			Metadata:  params.Metadata,
 		})
 	} else {
-		rst, err = s.queries.CreateRoleBasic(ctx, postgres_db.CreateRoleBasicParams{
+		rst, err = s.queries.CreateRoleBasic(ctx, oasis_db.CreateRoleBasicParams{
 			Name:      params.Name.String,
 			Privilege: params.Privilege,
 		})
@@ -171,7 +171,7 @@ func (s *Service) Update(ctx context.Context, params RoleParameters, claims auth
 		return nil, errors.New("Unauthorized")
 	}
 
-	rst, err := s.queries.UpdateRole(ctx, postgres_db.UpdateRoleParams{
+	rst, err := s.queries.UpdateRole(ctx, oasis_db.UpdateRoleParams{
 		Name:     params.Name,
 		Metadata: params.Metadata,
 	})
@@ -197,7 +197,7 @@ func (s *Service) UpdatePrivilege(ctx context.Context, params RoleParameters, cl
 		return nil, errors.New("Unauthorized")
 	}
 
-	rst, err := s.queries.UpdateRolePrivilege(ctx, postgres_db.UpdateRolePrivilegeParams{
+	rst, err := s.queries.UpdateRolePrivilege(ctx, oasis_db.UpdateRolePrivilegeParams{
 		ID:        params.ID.Int32,
 		Privilege: params.Privilege,
 	})

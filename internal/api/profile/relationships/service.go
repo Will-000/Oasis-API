@@ -1,19 +1,19 @@
 package relationships
 
 import (
-	"Oasis-Go/config"
 	"Oasis-Go/internal/api/auth"
-	"Oasis-Go/internal/postgres_db"
+	"Oasis-Go/internal/config"
+	"Oasis-Go/internal/oasis_db"
 	"context"
 	"errors"
 )
 
 type Service struct {
-	queries *postgres_db.Queries
+	queries *oasis_db.Queries
 	cm      *config.ConfigManager
 }
 
-func NewService(q *postgres_db.Queries, cm *config.ConfigManager) *Service {
+func NewService(q *oasis_db.Queries, cm *config.ConfigManager) *Service {
 	return &Service{queries: q, cm: cm}
 }
 
@@ -31,7 +31,7 @@ func (s *Service) Create(ctx context.Context, params RelationshipParameters, cla
 		return nil, errors.New("Cannot use the same sender and receiver")
 	}
 
-	rst, err := s.queries.CreateRelation(ctx, postgres_db.CreateRelationParams{
+	rst, err := s.queries.CreateRelation(ctx, oasis_db.CreateRelationParams{
 		SendProfile:    params.SenderID.Int32,
 		ReceiveProfile: params.ReceiverID.Int32,
 		Type:           params.Type,
@@ -48,17 +48,17 @@ func (s *Service) Create(ctx context.Context, params RelationshipParameters, cla
 }
 
 func (s *Service) Get(ctx context.Context, params RelationshipParameters, claims auth.ProfileClaims) (*[]Relationship, error) {
-	var rsts []postgres_db.ProfileProfile
+	var rsts []oasis_db.ProfileProfile
 	var err error
 
 	if params.SenderID.Valid && !params.ReceiverID.Valid {
 		if !params.Type.Valid {
-			rsts, err = s.queries.GetSenderRelations(ctx, postgres_db.GetSenderRelationsParams{
+			rsts, err = s.queries.GetSenderRelations(ctx, oasis_db.GetSenderRelationsParams{
 				SendProfile: params.SenderID.Int32,
 				Public:      params.Public,
 			})
 		} else {
-			rsts, err = s.queries.GetSenderRelationsByType(ctx, postgres_db.GetSenderRelationsByTypeParams{
+			rsts, err = s.queries.GetSenderRelationsByType(ctx, oasis_db.GetSenderRelationsByTypeParams{
 				SendProfile: params.SenderID.Int32,
 				Type:        params.Type.String,
 				Public:      params.Public,
@@ -66,13 +66,13 @@ func (s *Service) Get(ctx context.Context, params RelationshipParameters, claims
 		}
 	} else if !params.SenderID.Valid && params.ReceiverID.Valid {
 		if !params.Type.Valid {
-			rsts, err = s.queries.GetReceiverRelations(ctx, postgres_db.GetReceiverRelationsParams{
+			rsts, err = s.queries.GetReceiverRelations(ctx, oasis_db.GetReceiverRelationsParams{
 				ReceiveProfile: params.ReceiverID.Int32,
 				Public:         params.Public,
 				Blocked:        params.Blocked,
 			})
 		} else {
-			rsts, err = s.queries.GetReceiverRelationsByType(ctx, postgres_db.GetReceiverRelationsByTypeParams{
+			rsts, err = s.queries.GetReceiverRelationsByType(ctx, oasis_db.GetReceiverRelationsByTypeParams{
 				ReceiveProfile: params.ReceiverID.Int32,
 				Type:           params.Type.String,
 				Public:         params.Public,
@@ -81,7 +81,7 @@ func (s *Service) Get(ctx context.Context, params RelationshipParameters, claims
 		}
 	} else if params.SenderID.Valid && params.ReceiverID.Valid {
 		if params.SenderID.Int32 == claims.ProfileID {
-			rst, err_ := s.queries.GetSenderRelation(ctx, postgres_db.GetSenderRelationParams{
+			rst, err_ := s.queries.GetSenderRelation(ctx, oasis_db.GetSenderRelationParams{
 				SendProfile:    params.SenderID.Int32,
 				ReceiveProfile: params.ReceiverID.Int32,
 				Public:         params.Public,
@@ -89,7 +89,7 @@ func (s *Service) Get(ctx context.Context, params RelationshipParameters, claims
 			rsts = append(rsts, rst)
 			err = err_
 		} else if params.ReceiverID.Int32 == claims.ProfileID {
-			rst, err_ := s.queries.GetReceiverRelation(ctx, postgres_db.GetReceiverRelationParams{
+			rst, err_ := s.queries.GetReceiverRelation(ctx, oasis_db.GetReceiverRelationParams{
 				SendProfile:    params.SenderID.Int32,
 				ReceiveProfile: params.ReceiverID.Int32,
 				Public:         params.Public,
@@ -123,7 +123,7 @@ func (s *Service) Update(ctx context.Context, params RelationshipParameters, cla
 		return nil, errors.New("Unauthorized")
 	}
 
-	rst, err := s.queries.UpdateRelation(ctx, postgres_db.UpdateRelationParams{
+	rst, err := s.queries.UpdateRelation(ctx, oasis_db.UpdateRelationParams{
 		SendProfile:    params.SenderID.Int32,
 		ReceiveProfile: params.ReceiverID.Int32,
 		Type:           params.Type,
@@ -146,7 +146,7 @@ func (s *Service) UpdateBlockStatus(ctx context.Context, params RelationshipPara
 		return nil, errors.New("Unauthorized")
 	}
 
-	rst, err := s.queries.UpdateRelationBlockStatus(ctx, postgres_db.UpdateRelationBlockStatusParams{
+	rst, err := s.queries.UpdateRelationBlockStatus(ctx, oasis_db.UpdateRelationBlockStatusParams{
 		SendProfile:    params.SenderID.Int32,
 		ReceiveProfile: params.ReceiverID.Int32,
 		Blocked:        params.Blocked,
@@ -169,7 +169,7 @@ func (s *Service) Delete(ctx context.Context, params RelationshipParameters, cla
 	}
 
 	err := s.queries.DeleteRelation(ctx,
-		postgres_db.DeleteRelationParams{
+		oasis_db.DeleteRelationParams{
 			SendProfile:    params.SenderID.Int32,
 			ReceiveProfile: params.ReceiverID.Int32,
 		},

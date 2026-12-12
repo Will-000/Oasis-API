@@ -2,7 +2,7 @@
 // versions:
 //   sqlc v1.31.1
 
-package postgres_db
+package oasis_db
 
 import (
 	"context"

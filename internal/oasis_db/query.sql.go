@@ -3,7 +3,7 @@
 //   sqlc v1.31.1
 // source: query.sql
 
-package postgres_db
+package oasis_db
 
 import (
 	"context"

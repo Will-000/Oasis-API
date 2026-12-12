@@ -2,10 +2,10 @@ version: "2"
 sql:
   - engine: "postgresql"
     queries: ["internal/bootstraps/query.sql", "internal/api/*/query.sql", "internal/api/*/*/query.sql"]
-    schema: "migration/init.sql"
+    schema: "migrations/init.sql"
     gen:
       go:
-        package: "postgres_db"
-        out: "internal/postgres_db"
+        package: "oasis_db"
+        out: "internal/oasis_db"
         sql_package: "pgx/v5"
         emit_exact_table_names: true

@@ -1,34 +1,42 @@
 
 services:
-  db:
-      image: postgres:16-alpine
-      container_name: postgres_db
-      environment:
-        POSTGRES_USER: postgres
-        POSTGRES_PASSWORD: "1111"
-        POSTGRES_DB: postgres
-      ports:
-        - "9876:5432"
-      volumes:
-        - pgdata:/var/lib/postgresql/data
-        - ./migration:/docker-entrypoint-initdb.d
-      restart: always
-      healthcheck:
-        test: ["CMD-SHELL", "pg_isready -U postgres"]
-        interval: 10s
-        timeout: 5s
-        retries: 5
+  oasis-postgres:
+    image: postgres:16-alpine
+    container_name: oasis-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "1111"
+      POSTGRES_DB: oasis-postgres
+    ports:
+      - "9876:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
-  backend:
+  oasis-api:
     build: .
+    container_name: oasis-api
     ports:
       - "8080:8080"
     volumes:
       - ./config.json:/app/config.json
     depends_on:
-      db:
+      oasis-postgres:
         condition: service_healthy
+    networks:
+      - default
+      - oasis-shared
 
+networks:
+  oasis-shared:
+    external: true
+    name: oasis-shared
 
 volumes:
   pgdata:

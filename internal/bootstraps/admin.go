@@ -1,15 +1,15 @@
 package bootstraps
 
 import (
-	"Oasis-Go/config"
-	"Oasis-Go/internal/postgres_db"
+	"Oasis-Go/internal/config"
+	"Oasis-Go/internal/oasis_db"
 	"Oasis-Go/internal/util"
 	"context"
 	"errors"
 	"log"
 )
 
-func BootstrapAdmin(ctx context.Context, queries *postgres_db.Queries, cfg config.Bootstraps) error {
+func BootstrapAdmin(ctx context.Context, queries *oasis_db.Queries, cfg config.Bootstraps) error {
 	if cfg.AdminEmain == "" || cfg.AdminPassword == "" || cfg.AdminUsername == "" || cfg.AdminHandle == "" {
 		return errors.New("ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_USERNAME, and ADMIN_HANDLE must all be set for initial bootstrap!")
 	}
@@ -19,7 +19,7 @@ func BootstrapAdmin(ctx context.Context, queries *postgres_db.Queries, cfg confi
 		return err
 	}
 
-	err = queries.BootstrapAdmin(ctx, postgres_db.BootstrapAdminParams{
+	err = queries.BootstrapAdmin(ctx, oasis_db.BootstrapAdminParams{
 		Email:    util.ToPgText(&cfg.AdminEmain),
 		Password: util.ToPgText(&hashedPassword),
 		Username: cfg.AdminUsername,
